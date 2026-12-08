@@ -9,10 +9,12 @@ MODEL = "/tmp/voices/lt/en-us-libritts-high.onnx"
 
 
 def tts(text, path):
-    subprocess.run(["python3", "-m", "piper", "-m", MODEL, "-s", str(S.SPEAKER), "--length-scale", str(S.LENGTH), "-f", path],
+    subprocess.run(["python3", "-m", "piper", "-m", MODEL, "-s", str(S.SPEAKER), "--length-scale", str(getattr(S, "LENGTH", 1.0)), "--noise-w-scale", "0.5", "--sentence-silence", "0", "-f", path],
                    input=text.encode(), check=True, stderr=subprocess.DEVNULL)
     w = wave.open(path); a = np.frombuffer(w.readframes(w.getnframes()), dtype=np.int16).astype(np.float32) / 32768
-    idx = np.where(np.abs(a) > 0.02)[0]; return a[max(0, idx[0] - 300): idx[-1] + 600]
+    idx = np.where(np.abs(a) > 0.006)[0]; a = a[max(0, idx[0] - int(SR * 0.06)): idx[-1] + int(SR * 0.18)].copy()
+    f = int(SR * 0.015); a[:f] *= np.linspace(0, 1, f); a[-f * 4:] *= np.linspace(1, 0, f * 4)
+    return a
 
 
 def knock(n):
@@ -29,17 +31,24 @@ for i, (text, _, kn) in enumerate(S.STORY):
     audio.append(a); t += len(a) / SR; s1 = t
     if kn:
         k = knock(kn); audio.append(k); t += len(k) / SR
-    g = 0.12; audio.append(np.zeros(int(SR * g), np.float32)); t += g
+    g = 0.38 if text.rstrip()[-1] in '.!?' else 0.25; audio.append(np.zeros(int(SR * g), np.float32)); t += g
     segs.append({"i": i, "text": text, "s0": s0, "s1": s1, "end": t})
 audio.append(np.zeros(int(SR * 0.8), np.float32)); t += 0.8; segs[-1]["end"] = t
 voice = np.concatenate(audio); voice /= np.abs(voice).max(); DUR = len(voice) / SR
 from music import music
 mus = music(DUR, SR)
 venv = np.convolve(np.abs(voice), np.ones(int(SR * 0.25)) / (SR * 0.25), "same")
-duck = np.convolve(np.where(venv > 0.01, 0.09, 0.2), np.ones(int(SR * 0.3)) / (SR * 0.3), "same")
+duck = 0.1  # steady bed: no pumping between words
 mix = voice * 0.9 + mus * duck; mix /= np.abs(mix).max() / 0.95
 with wave.open(f"{OUT}/mix.wav", "w") as w:
     w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR); w.writeframes((mix * 32767).astype(np.int16).tobytes())
+# two-pass linear loudness to -14 LUFS (no dynamic pumping)
+r = subprocess.run(["ffmpeg", "-hide_banner", "-i", f"{OUT}/mix.wav", "-af", "loudnorm=I=-14:TP=-1.5:LRA=11:print_format=json", "-f", "null", "-"], capture_output=True, text=True).stderr
+m = json.loads(r[r.rindex("{"):r.rindex("}") + 1])
+af = (f"loudnorm=I=-14:TP=-1.5:LRA=11:measured_I={m['input_i']}:measured_TP={m['input_tp']}:measured_LRA={m['input_lra']}"
+      f":measured_thresh={m['input_thresh']}:offset={m['target_offset']}:linear=true,aresample=44100")
+subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", f"{OUT}/mix.wav", "-af", af, f"{OUT}/mix_ln.wav"], check=True)
+os.replace(f"{OUT}/mix_ln.wav", f"{OUT}/mix.wav")
 
 
 def ts(x): return f"{int(x // 3600)}:{int(x % 3600 // 60):02d}:{x % 60:05.2f}"

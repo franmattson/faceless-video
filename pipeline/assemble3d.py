@@ -3,7 +3,7 @@ usage: python3 assemble3d.py render_dir narr_dir out.mp4 [src_fps]"""
 import sys, json, subprocess, os, glob
 R, N, OUT = sys.argv[1], sys.argv[2], sys.argv[3]
 FPS = int(sys.argv[4]) if len(sys.argv) > 4 else 10
-plan = json.load(open(f"{R}/plan.json")); dur = json.load(open(f"{N}/timing.json"))["dur"]
+plan = json.load(open(os.environ.get("PLAN", f"{R}/plan.json"))); dur = json.load(open(f"{N}/timing.json"))["dur"]
 os.makedirs(f"{R}/clips", exist_ok=True)
 lst = []
 for i, (sid, a, b) in enumerate(plan):
@@ -17,6 +17,6 @@ for i, (sid, a, b) in enumerate(plan):
 open(f"{R}/clips/list.txt", "w").write("\n".join(lst))
 subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "concat", "-safe", "0", "-i", f"{R}/clips/list.txt", "-i", f"{N}/mix.wav",
                 "-vf", f"ass={N}/caps.ass", "-c:v", "libx264", "-preset", "medium", "-crf", "21", "-maxrate", "6M", "-bufsize", "12M",
-                "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "160k", "-af", "loudnorm=I=-14:TP=-1.5", "-t", f"{dur:.2f}",
+                "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "160k", "-t", f"{dur:.2f}",
                 "-movflags", "+faststart", OUT], check=True)
 print("ok", OUT)
