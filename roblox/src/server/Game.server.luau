@@ -11,6 +11,7 @@ local PlayerData = require(script.Parent.PlayerData)
 local Monetization = require(script.Parent.Monetization)
 local World = require(script.Parent.World)
 local Leaderboard = require(script.Parent.Leaderboard)
+local Weapons = require(script.Parent.Weapons)
 
 -- ===== Remotes =====
 local remotes = Instance.new("Folder")
@@ -27,6 +28,11 @@ local SummaryEvent = remote("ShiftSummary")
 local GoToFactoryEvent = remote("GoToFactory")
 local BuyEquipmentEvent = remote("BuyEquipment")
 local UnlockSkillEvent = remote("UnlockSkill")
+local AttackEvent = remote("Attack")
+local HitEvent = remote("Hit")
+local CatchEvent = remote("Catch")
+local BuyWeaponEvent = remote("BuyWeapon")
+local EquipWeaponEvent = remote("EquipWeapon")
 remotes.Parent = ReplicatedStorage
 
 local lobby, factories = World.build()
@@ -43,6 +49,12 @@ type Monster = {
 	part: BasePart,
 	species: number,
 	target: Vector3,
+	hp: number,
+	maxHp: number,
+	ko: boolean,
+	koUntil: number, -- os.clock time it wakes up
+	bar: Frame,
+	tag: TextLabel,
 }
 
 type Phase = "lobby" | "descending" | "shift" | "closing" | "ascending"
@@ -61,6 +73,7 @@ type Session = {
 	shiftId: number,
 	lastRequest: number,
 	lastFullWarn: number,
+	lastAttack: number,
 	dirty: boolean,
 	leaderCash: NumberValue,
 }
@@ -192,6 +205,9 @@ local function sendState(player: Player)
 		frenzyShifts = d.frenzyShifts,
 		equipment = d.equipment,
 		skills = d.skills,
+		weapons = d.weapons,
+		weapon = d.weapon,
+		dex = d.dex,
 		carried = #s.carried,
 		capacity = tankCapacity(player),
 		queue = #s.queue,
@@ -245,8 +261,9 @@ local function setWalkSpeed(player: Player, speed: number)
 end
 
 -- ===== Monsters =====
-local function makeMonsterPart(species: number, position: Vector3): BasePart
+local function makeMonsterPart(species: number, position: Vector3): (BasePart, Frame, TextLabel)
 	local info = Config.Gloops[species]
+	local tier = Config.Tiers[info.tier]
 	local body = Instance.new("Part")
 	body.Name = info.id
 	body.Shape = Enum.PartType.Ball
@@ -255,7 +272,7 @@ local function makeMonsterPart(species: number, position: Vector3): BasePart
 	body.CanCollide = false
 	body.CanQuery = false
 	body.Color = info.color
-	body.Material = if species >= 4 then Enum.Material.Neon else Enum.Material.SmoothPlastic
+	body.Material = if info.tier >= 4 then Enum.Material.Neon else Enum.Material.SmoothPlastic
 	body.CFrame = CFrame.new(position + Vector3.new(0, info.size / 2, 0))
 	-- Two eyes so they read as creatures, not balls.
 	for _, side in { -1, 1 } do
@@ -270,27 +287,61 @@ local function makeMonsterPart(species: number, position: Vector3): BasePart
 		eye.CFrame = body.CFrame * CFrame.new(side * info.size * 0.2, info.size * 0.15, -info.size * 0.42)
 		eye.Parent = body
 	end
-	if species >= 3 then
+	if info.tier >= 3 then
 		local light = Instance.new("PointLight")
 		light.Color = info.color
-		light.Range = 6 + species * 2
+		light.Range = 6 + info.tier * 2
 		light.Parent = body
 	end
+	if tier.alert then
+		-- Rares glow through walls and sparkle so you can spot and chase them.
+		local highlight = Instance.new("Highlight")
+		highlight.FillColor = tier.color
+		highlight.OutlineColor = tier.color
+		highlight.FillTransparency = 0.7
+		highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+		highlight.Parent = body
+		local sparkles = Instance.new("ParticleEmitter")
+		sparkles.Color = ColorSequence.new(tier.color)
+		sparkles.LightEmission = 1
+		sparkles.Size = NumberSequence.new(0.4, 0)
+		sparkles.Lifetime = NumberRange.new(0.6, 1.2)
+		sparkles.Rate = 18
+		sparkles.Speed = NumberRange.new(2, 4)
+		sparkles.SpreadAngle = Vector2.new(180, 180)
+		sparkles.Parent = body
+	end
+
+	-- Name, rarity and health bar.
 	local gui = Instance.new("BillboardGui")
-	gui.Size = UDim2.fromOffset(140, 28)
-	gui.StudsOffset = Vector3.new(0, info.size, 0)
-	gui.MaxDistance = 50
+	gui.Name = "Tag"
+	gui.Size = UDim2.fromOffset(150, 46)
+	gui.StudsOffset = Vector3.new(0, info.size * 0.9 + 0.6, 0)
+	gui.MaxDistance = if tier.alert then 400 else 60
+	gui.AlwaysOnTop = tier.alert == true
 	local label = Instance.new("TextLabel")
-	label.Size = UDim2.fromScale(1, 1)
+	label.Size = UDim2.new(1, 0, 0, 22)
 	label.BackgroundTransparency = 1
 	label.Font = Enum.Font.FredokaOne
 	label.TextScaled = true
-	label.TextColor3 = info.color
+	label.TextColor3 = tier.color
 	label.TextStrokeTransparency = 0.3
-	label.Text = info.name
+	label.Text = if info.tier >= 3 then tier.name .. " " .. info.name else info.name
 	label.Parent = gui
+	local barBack = Instance.new("Frame")
+	barBack.Size = UDim2.new(0.8, 0, 0, 10)
+	barBack.Position = UDim2.new(0.1, 0, 0, 28)
+	barBack.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
+	barBack.BorderSizePixel = 0
+	barBack.Parent = gui
+	local bar = Instance.new("Frame")
+	bar.Name = "Fill"
+	bar.Size = UDim2.fromScale(1, 1)
+	bar.BackgroundColor3 = Color3.fromRGB(90, 230, 90)
+	bar.BorderSizePixel = 0
+	bar.Parent = barBack
 	gui.Parent = body
-	return body
+	return body, bar, label
 end
 
 local function spawnMonster(player: Player, s: Session)
@@ -299,10 +350,25 @@ local function spawnMonster(player: Player, s: Session)
 		return
 	end
 	local species = rollSpecies(player)
+	local info = Config.Gloops[species]
 	local vent = factory.vents[math.random(1, #factory.vents)]
-	local body = makeMonsterPart(species, vent.Position)
+	local body, bar, tag = makeMonsterPart(species, vent.Position)
 	body.Parent = factory.monsterFolder
-	table.insert(s.monsters, { part = body, species = species, target = World.randomFloorPoint(factory) })
+	table.insert(s.monsters, {
+		part = body,
+		species = species,
+		target = World.randomFloorPoint(factory),
+		hp = info.hp,
+		maxHp = info.hp,
+		ko = false,
+		koUntil = 0,
+		bar = bar,
+		tag = tag,
+	})
+	local tier = Config.Tiers[info.tier]
+	if tier.alert then
+		notify(player, ("A %s %s crawled out of a vent!"):format(tier.name, info.name), "rare")
+	end
 end
 
 local function clearMonsters(s: Session)
@@ -323,6 +389,55 @@ local function placeMonster(m: Monster, cf: CFrame)
 	end
 end
 
+local function updateBar(m: Monster)
+	if m.ko then
+		local left = math.max(0, m.koUntil - os.clock()) / Config.KO_SECONDS
+		m.bar.Size = UDim2.fromScale(left, 1)
+		m.bar.BackgroundColor3 = Color3.fromRGB(255, 220, 60)
+	else
+		local frac = math.clamp(m.hp / m.maxHp, 0, 1)
+		m.bar.Size = UDim2.fromScale(frac, 1)
+		m.bar.BackgroundColor3 = Color3.fromRGB(255, 70, 60):Lerp(Color3.fromRGB(90, 230, 90), frac)
+	end
+end
+
+local function knockOut(m: Monster)
+	local info = Config.Gloops[m.species]
+	m.ko = true
+	m.koUntil = os.clock() + Config.KO_SECONDS
+	m.part.Color = info.color:Lerp(Color3.fromRGB(90, 90, 90), 0.5)
+	m.tag.Text = "KNOCKED OUT"
+	m.tag.TextColor3 = Color3.fromRGB(255, 230, 80)
+	-- Flop over onto its side.
+	local pos = m.part.Position
+	placeMonster(m, CFrame.new(pos.X, m.part.Position.Y - info.size * 0.15, pos.Z) * CFrame.Angles(0, math.random() * 6.28, math.rad(80)))
+	local stars = Instance.new("ParticleEmitter")
+	stars.Name = "KOStars"
+	stars.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	stars.Color = ColorSequence.new(Color3.fromRGB(255, 230, 80))
+	stars.Size = NumberSequence.new(0.5)
+	stars.Lifetime = NumberRange.new(0.5)
+	stars.Rate = 12
+	stars.Speed = NumberRange.new(1.5)
+	stars.Parent = m.part
+	updateBar(m)
+end
+
+local function wakeUp(m: Monster)
+	local info = Config.Gloops[m.species]
+	local tier = Config.Tiers[info.tier]
+	m.ko = false
+	m.hp = math.ceil(m.maxHp * Config.WAKE_HP_FRACTION)
+	m.part.Color = info.color
+	m.tag.Text = if info.tier >= 3 then tier.name .. " " .. info.name else info.name
+	m.tag.TextColor3 = tier.color
+	local stars = m.part:FindFirstChild("KOStars")
+	if stars then
+		stars:Destroy()
+	end
+	updateBar(m)
+end
+
 local function moveMonsters(player: Player, s: Session, dt: number)
 	local factory = s.factory
 	if not factory then
@@ -331,6 +446,14 @@ local function moveMonsters(player: Player, s: Session, dt: number)
 	local root = rootPart(player)
 	local playerPos = root and root.Position
 	for _, m in s.monsters do
+		if m.ko then
+			if os.clock() >= m.koUntil then
+				wakeUp(m)
+			else
+				updateBar(m)
+				continue
+			end
+		end
 		local info = Config.Gloops[m.species]
 		local pos = m.part.Position
 		local flat = Vector3.new(pos.X, 0, pos.Z)
@@ -356,6 +479,24 @@ local function moveMonsters(player: Player, s: Session, dt: number)
 	end
 end
 
+-- Goo-dex: count the catch, and pay Research the first time ever.
+local function recordCatch(player: Player, species: number)
+	local d = data(player)
+	if not d then
+		return
+	end
+	local info = Config.Gloops[species]
+	local first = (d.dex[info.id] or 0) == 0
+	d.dex[info.id] = (d.dex[info.id] or 0) + 1
+	local bonus = 0
+	if first then
+		bonus = Config.Tiers[info.tier].firstCatchResearch
+		d.research += bonus
+	end
+	CatchEvent:FireClient(player, { species = species, first = first, research = bonus })
+	PlayerData.changed(player)
+end
+
 local function catchNearby(player: Player, s: Session)
 	local root = rootPart(player)
 	if not root then
@@ -366,7 +507,8 @@ local function catchNearby(player: Player, s: Session)
 	local i = 1
 	while i <= #s.monsters do
 		local m = s.monsters[i]
-		if (m.part.Position - root.Position).Magnitude > reach + Config.Gloops[m.species].size / 2 then
+		-- The vacuum only takes knocked-out monsters.
+		if not m.ko or (m.part.Position - root.Position).Magnitude > reach + Config.Gloops[m.species].size / 2 then
 			i += 1
 		elseif #s.carried >= cap then
 			if os.clock() - s.lastFullWarn > 3 then
@@ -381,7 +523,7 @@ local function catchNearby(player: Player, s: Session)
 			table.remove(s.monsters, i)
 			local body = m.part
 			for _, child in body:GetChildren() do
-				if child:IsA("BasePart") then
+				if child:IsA("BasePart") or child:IsA("BillboardGui") or child:IsA("ParticleEmitter") then
 					child:Destroy()
 				end
 			end
@@ -390,9 +532,72 @@ local function catchNearby(player: Player, s: Session)
 			shrink.Completed:Once(function()
 				body:Destroy()
 			end)
+			recordCatch(player, m.species)
 			markDirty(player)
 			if m.species >= Config.RARE_ANNOUNCE_INDEX then
 				notify(nil, player.DisplayName .. " caught a " .. Config.Gloops[m.species].name .. "!", "rare")
+			end
+		end
+	end
+end
+
+-- ===== Combat =====
+local function damageMonster(player: Player, s: Session, m: Monster, amount: number)
+	if m.ko then
+		return
+	end
+	m.hp -= amount
+	-- Flash white for a moment.
+	local info = Config.Gloops[m.species]
+	m.part.Color = Color3.new(1, 1, 1)
+	task.delay(0.08, function()
+		if m.part.Parent then
+			m.part.Color = if m.ko then info.color:Lerp(Color3.fromRGB(90, 90, 90), 0.5) else info.color
+		end
+	end)
+	local knocked = m.hp <= 0
+	if knocked then
+		knockOut(m)
+	else
+		updateBar(m)
+	end
+	HitEvent:FireClient(player, {
+		position = m.part.Position + Vector3.new(0, info.size / 2, 0),
+		damage = amount,
+		ko = knocked,
+		tier = info.tier,
+	})
+end
+
+local function giveWeapon(player: Player)
+	local d = data(player)
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if not d or not humanoid then
+		return
+	end
+	local backpack = player:FindFirstChildOfClass("Backpack")
+	for _, container in { backpack, character } do
+		if container then
+			for _, item in container:GetChildren() do
+				if item:IsA("Tool") and item:GetAttribute("WeaponId") then
+					item:Destroy()
+				end
+			end
+		end
+	end
+	local tool = Weapons.buildTool(d.weapon)
+	tool.Parent = backpack
+	humanoid:EquipTool(tool)
+end
+
+local function takeWeapon(player: Player)
+	for _, container in { player:FindFirstChildOfClass("Backpack"), player.Character } do
+		if container then
+			for _, item in container:GetChildren() do
+				if item:IsA("Tool") and item:GetAttribute("WeaponId") then
+					item:Destroy()
+				end
 			end
 		end
 	end
@@ -452,6 +657,7 @@ end
 local function setPhase(player: Player, s: Session, phase: Phase, duration: number)
 	s.phase = phase
 	s.phaseEndsAt = now() + duration
+	player:SetAttribute("Phase", phase)
 	markDirty(player)
 end
 
@@ -465,6 +671,7 @@ local function endShift(player: Player, s: Session)
 	-- whatever made it into the hopper gets sold.
 	setPhase(player, s, "ascending", CINE.ASCEND)
 	setWalkSpeed(player, 0)
+	takeWeapon(player)
 	clearMonsters(s)
 	s.shiftLost += #s.carried
 	table.clear(s.carried)
@@ -557,7 +764,8 @@ local function runShift(player: Player, s: Session)
 	setPhase(player, s, "shift", shiftSeconds(player))
 	local shiftEnds = s.phaseEndsAt
 	setWalkSpeed(player, equip(player, "Boots"))
-	notify(player, "Shift started! Catch monsters and unload them before the factory closes.", "info")
+	giveWeapon(player)
+	notify(player, "Shift started! Knock monsters out, vacuum them up, unload before closing.", "info")
 
 	local nextSpawn = 0
 	local nextProcess = 0
@@ -664,6 +872,7 @@ local function onPlayerAdded(player: Player)
 		shiftId = 0,
 		lastRequest = 0,
 		lastFullWarn = 0,
+		lastAttack = 0,
 		dirty = true,
 		leaderCash = cash,
 	}
@@ -679,6 +888,7 @@ local function onPlayerAdded(player: Player)
 			if (s.phase == "shift" or s.phase == "closing") and s.factory then
 				character:PivotTo(s.factory.elevatorSpawn)
 				humanoid.WalkSpeed = equip(player, "Boots")
+				giveWeapon(player)
 			elseif s.phase == "lobby" then
 				character:PivotTo(lobby.spawnCFrame)
 			end
@@ -789,4 +999,90 @@ UnlockSkillEvent.OnServerEvent:Connect(function(player, id)
 	d.skills[id] = true
 	PlayerData.changed(player)
 	notify(player, node.name .. " unlocked!", "good")
+end)
+
+AttackEvent.OnServerEvent:Connect(function(player, aim)
+	local s = sessions[player]
+	local d = data(player)
+	if not s or not d or (s.phase ~= "shift" and s.phase ~= "closing") then
+		return
+	end
+	if typeof(aim) ~= "Vector3" or aim ~= aim or aim.Magnitude > 1e6 then
+		return
+	end
+	local def = Weapons.def(d.weapon)
+	local t = os.clock()
+	if t - s.lastAttack < def.cooldown * 0.85 then
+		return
+	end
+	s.lastAttack = t
+	local root = rootPart(player)
+	local factory = s.factory
+	if not root or not factory then
+		return
+	end
+	local origin = root.Position + Vector3.new(0, 1.5, 0)
+	local targets = {}
+	local alive = {}
+	for _, m in s.monsters do
+		if not m.ko then
+			table.insert(targets, { position = m.part.Position, radius = Config.Gloops[m.species].size / 2 })
+			table.insert(alive, m)
+		end
+	end
+	local ignore = { player.Character :: Instance, factory.monsterFolder, factory.unloadPad }
+	local hits, impact = Weapons.resolve(def.id, origin, aim, targets, ignore)
+	if def.kind == "explosive" then
+		local boom = Instance.new("Explosion")
+		boom.Position = impact
+		boom.BlastRadius = 0
+		boom.BlastPressure = 0
+		boom.DestroyJointRadiusPercent = 0
+		boom.Parent = workspace
+	end
+	for _, hit in hits do
+		damageMonster(player, s, alive[hit.index], hit.damage)
+	end
+end)
+
+BuyWeaponEvent.OnServerEvent:Connect(function(player, id)
+	if rateLimited(player) or type(id) ~= "string" then
+		return
+	end
+	local d = data(player)
+	local index = Config.WeaponIndex[id]
+	if not d or not index or d.weapons[id] then
+		return
+	end
+	-- Weapons unlock in order.
+	local previous = Config.Weapons[index - 1]
+	if previous and not d.weapons[previous.id] then
+		notify(player, "Buy the " .. previous.name .. " first", "warn")
+		return
+	end
+	local def = Config.Weapons[index]
+	if not PlayerData.trySpend(player, def.cost) then
+		notify(player, "Not enough cash", "warn")
+		return
+	end
+	d.weapons[id] = true
+	d.weapon = id
+	PlayerData.changed(player)
+	notify(player, def.name .. " bought and equipped!", "good")
+end)
+
+EquipWeaponEvent.OnServerEvent:Connect(function(player, id)
+	if rateLimited(player) or type(id) ~= "string" then
+		return
+	end
+	local d = data(player)
+	local s = sessions[player]
+	if not d or not s or not d.weapons[id] then
+		return
+	end
+	d.weapon = id
+	PlayerData.changed(player)
+	if s.phase == "shift" or s.phase == "closing" then
+		giveWeapon(player)
+	end
 end)

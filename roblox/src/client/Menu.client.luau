@@ -113,7 +113,7 @@ local function showTab(name: string)
 	end
 end
 local function addTab(name: string, scroll: boolean): any
-	local b = button({ Size = UDim2.new(0, 170, 1, 0), BackgroundColor3 = CARD, Text = name, Parent = tabsBar })
+	local b = button({ Size = UDim2.new(0.2, -8, 1, 0), BackgroundColor3 = CARD, Text = name, Parent = tabsBar })
 	local page
 	if scroll then
 		page = make("ScrollingFrame", {
@@ -153,6 +153,23 @@ for id, e in Config.Equipment do
 		Remotes.BuyEquipment:FireServer(id)
 	end)
 	equipRows[id] = { title = t, desc = d, button = b }
+end
+
+-- ----- Weapons tab -----
+local weaponPage = addTab("WEAPONS", true)
+local weaponRows = {}
+for i, w in Config.Weapons do
+	local stats = if w.kind == "melee" then "melee" elseif w.kind == "gun" then "gun" else "explosive"
+	local dps = math.floor(w.damage / w.cooldown)
+	local t, d, b = row(weaponPage, i, w.name, ("%s  •  %d dmg  •  %d dmg/s  •  %s"):format(w.desc, w.damage, dps, stats), GREEN)
+	b.MouseButton1Click:Connect(function()
+		if state and state.weapons[w.id] then
+			Remotes.EquipWeapon:FireServer(w.id)
+		else
+			Remotes.BuyWeapon:FireServer(w.id)
+		end
+	end)
+	weaponRows[w.id] = { title = t, desc = d, button = b }
 end
 
 -- ----- Skill tree tab -----
@@ -209,6 +226,30 @@ for id, node in Config.SkillTree do
 		Remotes.UnlockSkill:FireServer(id)
 	end)
 	skillButtons[id] = { button = b, sub = sub }
+end
+
+-- ----- Goo-dex tab -----
+local dexPage = addTab("GOO-DEX", false)
+local dexHeader = label({ Size = UDim2.new(1, 0, 0, 26), Text = "", TextColor3 = BLUE, Parent = dexPage })
+local dexGrid = make("Frame", { Size = UDim2.new(1, 0, 1, -34), Position = UDim2.new(0, 0, 0, 34), BackgroundTransparency = 1, Parent = dexPage }, {
+	make("UIGridLayout", { CellSize = UDim2.new(1 / 3, -8, 0.5, -8), CellPadding = UDim2.fromOffset(8, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
+})
+local dexCards = {}
+for i, g in Config.Gloops do
+	local tier = Config.Tiers[g.tier]
+	local card = make("Frame", { BackgroundColor3 = CARD, LayoutOrder = i, Parent = dexGrid }, { corner(12) })
+	local stroke = make("UIStroke", { Color = tier.color, Thickness = 2, Parent = card })
+	local blob = make("Frame", {
+		Size = UDim2.new(0, 56, 0, 56),
+		Position = UDim2.new(0.5, -28, 0, 10),
+		BackgroundColor3 = g.color,
+		Parent = card,
+	}, { make("UICorner", { CornerRadius = UDim.new(0.5, 0) }) })
+	local q = label({ Size = UDim2.fromScale(1, 1), Text = "?", Parent = blob })
+	local name = label({ Size = UDim2.new(1, -10, 0, 24), Position = UDim2.new(0, 5, 0, 70), Text = "???", Parent = card })
+	label({ Size = UDim2.new(1, -10, 0, 18), Position = UDim2.new(0, 5, 0, 94), Text = tier.name, TextColor3 = tier.color, Parent = card })
+	local info = label({ Size = UDim2.new(1, -10, 0, 18), Position = UDim2.new(0, 5, 0, 114), Text = "", TextColor3 = Color3.fromRGB(200, 190, 230), Parent = card })
+	dexCards[g.id] = { blob = blob, q = q, name = name, info = info, stroke = stroke, gloop = g }
 end
 
 -- ----- Shop tab (Robux) -----
@@ -633,6 +674,42 @@ local function render()
 			r.button.BackgroundColor3 = GREY
 		end
 	end
+
+	for i, w in Config.Weapons do
+		local r = weaponRows[w.id]
+		local prev = Config.Weapons[i - 1]
+		if state.weapon == w.id then
+			r.button.Text = "EQUIPPED"
+			r.button.BackgroundColor3 = BLUE
+		elseif state.weapons[w.id] then
+			r.button.Text = "EQUIP"
+			r.button.BackgroundColor3 = GREEN
+		elseif prev and not state.weapons[prev.id] then
+			r.button.Text = "Locked"
+			r.button.BackgroundColor3 = Color3.fromRGB(60, 60, 70)
+		else
+			r.button.Text = "$" .. Config.formatNumber(w.cost)
+			r.button.BackgroundColor3 = if state.cash >= w.cost then GOLD else GREY
+		end
+	end
+
+	local found = 0
+	for id, c in dexCards do
+		local count = state.dex[id] or 0
+		if count > 0 then
+			found += 1
+			c.blob.BackgroundColor3 = c.gloop.color
+			c.q.Text = ""
+			c.name.Text = c.gloop.name
+			c.info.Text = ("Caught %d  •  %d HP  •  $%s"):format(count, c.gloop.hp, Config.formatNumber(c.gloop.value))
+		else
+			c.blob.BackgroundColor3 = Color3.fromRGB(30, 28, 40)
+			c.q.Text = "?"
+			c.name.Text = "???"
+			c.info.Text = "+" .. Config.Tiers[c.gloop.tier].firstCatchResearch .. " Research on first catch"
+		end
+	end
+	dexHeader.Text = ("Goo-dex: %d / %d discovered"):format(found, #Config.Gloops)
 
 	researchLabel.Text = ("Research: %d   (earn it by working shifts)"):format(state.research)
 	for id, sb in skillButtons do

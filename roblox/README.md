@@ -8,25 +8,40 @@ Every name, creature and building here is our own. The whole map is built from c
 
 1. **Lobby menu.** You spawn into the break room with the menu open: Equipment, Skill Tree and Shop tabs, plus a big **Go to Factory** button.
 2. **Elevator down.** A short cinematic: the lobby doors slide open, the screen goes dark with a floor counter (B1, B2, B3), the factory elevator doors slide open, and the camera swoops out over your private factory floor before handing control back. The floor is fully enclosed, with no sky.
-3. **Shift.** The timer starts (90s base). Monsters crawl out of 6 wall vents and scurry around, running away when you get close. Get within your vacuum reach to suck them into your tank.
+3. **Shift.** The timer starts (90s base). Monsters crawl out of 6 wall vents and scurry around, running away when you get close. Every monster has a health bar: beat it down with your weapon until it is **Knocked Out** (it flops over with dizzy stars for 10 seconds, then wakes up at half health). The vacuum only sucks up knocked-out monsters.
 4. **Unload.** Stand on the green pad by the hopper. The conveyor turns each monster into cash.
 5. **Closing.** 10 seconds before the end, the vents shut and an alarm warns you. Anything still in your tank when the timer ends is lost. Anything in the hopper still gets sold.
 6. **Elevator up.** Another cinematic: the doors shut on the factory, the floor counter climbs back to the lobby, and the camera pulls back to the menu with a shift summary: cash, catches, best catch, and Research earned.
 
 **Global leaderboard.** A board next to every hopper shows the top 10 players by all-time cash earned, across all servers. Before the game is published it shows the players in the current server instead.
 
+**Weapons** (bought with Cash, in order; click or tap to attack, hold for automatic weapons):
+
+| Weapon | Damage | Attack every | Style | Cost |
+|---|---|---|---|---|
+| Fists | 10 | 0.45s | melee | free |
+| Bat | 22 | 0.6s | melee, longer reach | $400 |
+| Knife | 18 | 0.28s | melee, fast | $1.5K |
+| Pistol | 30 | 0.4s | gun | $5K |
+| SMG | 14 | 0.1s | gun, hold to fire | $15K |
+| Assault Rifle | 32 | 0.15s | gun, hold to fire | $45K |
+| Chainsaw | 26 | 0.08s | melee, hits everything in front | $120K |
+| RPG | 600 | 2.5s | explosive splash | $350K |
+
+**Rare catches feel big.** Monsters have rarity tiers (Common, Uncommon, Rare, Epic, Legendary, Mythic). Epic and up glow through walls, sparkle, and trigger a "crawled out of a vent!" alert. Knockouts punch the camera, and catching a Rare or better throws a full-screen banner with confetti (Legendary and Mythic also flash the screen). The **Goo-dex** tab in the menu fills in as you discover each monster, and every first catch pays bonus Research (1 to 10 by rarity).
+
 **Equipment** (bought with Cash, 6 to 10 levels each): Goo Tank (capacity), Vacuum Nozzle (reach), Grip Boots (speed), Conveyor Motor (processing speed).
 
 **Skill tree** (bought with Research, earned about 1 per 8 catches plus a bonus for rare catches): four branches, Shift (longer shifts), Vents (faster spawns), Luck (rarer monsters) and Value (more cash), plus a Pipe Network capstone that empties your tank from anywhere.
 
-| Monster | Base value | Odds at 0 luck |
-|---|---|---|
-| Gloop | 5 | 60% |
-| Fizzpop | 18 | 25% |
-| Murkling | 60 | 10% |
-| Chimeshard | 250 | 3.8% |
-| Golden Gobbet | 1,200 | 1% |
-| Void Wisp | 8,000 | 0.2% |
+| Monster | Rarity | Health | Base value | Odds at 0 luck |
+|---|---|---|---|---|
+| Gloop | Common | 20 | 5 | 60% |
+| Fizzpop | Uncommon | 45 | 18 | 25% |
+| Murkling | Rare | 120 | 60 | 10% |
+| Chimeshard | Epic | 260 | 250 | 3.8% |
+| Golden Gobbet | Legendary | 700 | 1,200 | 1% |
+| Void Wisp | Mythic | 2,000 | 8,000 | 0.2% |
 
 Catching a Golden Gobbet or Void Wisp is announced to the whole server.
 
@@ -71,6 +86,8 @@ roblox/
   src/server/PlayerData.luau Saving and loading (DataStore)
   src/server/Monetization.luau Game passes and developer products
   src/server/Leaderboard.luau Global top 10 board (OrderedDataStore)
+  src/server/Weapons.luau    Weapon models and server-side hit detection
+  src/client/Combat.client.luau Attacking, hit effects, damage numbers, catch banner
   src/client/Menu.client.luau Lobby menu, skill tree, shop, shift HUD, summary
 ```
 
@@ -81,8 +98,8 @@ roblox/
 **Option B, by hand.** In a new Baseplate place, create these and paste the file contents in:
 
 - `ReplicatedStorage > Shared` (Folder) with a ModuleScript `Config`
-- `ServerScriptService > Server` (Folder) with a Script `Game` and ModuleScripts `World`, `PlayerData`, `Monetization`, `Leaderboard`
-- `StarterPlayer > StarterPlayerScripts > Client` (Folder) with a LocalScript `Menu`
+- `ServerScriptService > Server` (Folder) with a Script `Game` and ModuleScripts `World`, `PlayerData`, `Monetization`, `Leaderboard`, `Weapons`
+- `StarterPlayer > StarterPlayerScripts > Client` (Folder) with LocalScripts `Menu` and `Combat`
 
 Then:
 

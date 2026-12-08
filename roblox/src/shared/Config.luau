@@ -36,13 +36,52 @@ Config.MONSTER_SPEED = 6
 -- weight = relative chance at luck 0. Odds are shown in the shop, as Roblox
 -- requires for anything paid that changes random outcomes.
 Config.Gloops = {
-	{ id = "Gloop", name = "Gloop", value = 5, weight = 600, color = Color3.fromRGB(120, 220, 90), size = 2.2, speed = 1.0 },
-	{ id = "Fizzpop", name = "Fizzpop", value = 18, weight = 250, color = Color3.fromRGB(255, 120, 200), size = 2.4, speed = 1.3 },
-	{ id = "Murkling", name = "Murkling", value = 60, weight = 100, color = Color3.fromRGB(80, 110, 60), size = 2.8, speed = 0.8 },
-	{ id = "Chimeshard", name = "Chimeshard", value = 250, weight = 38, color = Color3.fromRGB(120, 200, 255), size = 2.6, speed = 1.6 },
-	{ id = "Gobbet", name = "Golden Gobbet", value = 1200, weight = 10, color = Color3.fromRGB(255, 205, 60), size = 3.0, speed = 1.9 },
-	{ id = "Voidwisp", name = "Void Wisp", value = 8000, weight = 2, color = Color3.fromRGB(110, 40, 200), size = 3.4, speed = 2.3 },
+	{ id = "Gloop", name = "Gloop", tier = 1, value = 5, hp = 20, weight = 600, color = Color3.fromRGB(120, 220, 90), size = 2.2, speed = 1.0 },
+	{ id = "Fizzpop", name = "Fizzpop", tier = 2, value = 18, hp = 45, weight = 250, color = Color3.fromRGB(255, 120, 200), size = 2.4, speed = 1.3 },
+	{ id = "Murkling", name = "Murkling", tier = 3, value = 60, hp = 120, weight = 100, color = Color3.fromRGB(80, 110, 60), size = 2.8, speed = 0.8 },
+	{ id = "Chimeshard", name = "Chimeshard", tier = 4, value = 250, hp = 260, weight = 38, color = Color3.fromRGB(120, 200, 255), size = 2.6, speed = 1.6 },
+	{ id = "Gobbet", name = "Golden Gobbet", tier = 5, value = 1200, hp = 700, weight = 10, color = Color3.fromRGB(255, 205, 60), size = 3.0, speed = 1.9 },
+	{ id = "Voidwisp", name = "Void Wisp", tier = 6, value = 8000, hp = 2000, weight = 2, color = Color3.fromRGB(110, 40, 200), size = 3.4, speed = 2.3 },
 }
+
+-- Rarity tiers: label colour, Research for the first ever catch of a monster
+-- in that tier (Goo-dex bonus), and whether a spawn is announced to the player.
+Config.Tiers = {
+	{ name = "COMMON", color = Color3.fromRGB(200, 200, 200), firstCatchResearch = 1 },
+	{ name = "UNCOMMON", color = Color3.fromRGB(110, 230, 110), firstCatchResearch = 1 },
+	{ name = "RARE", color = Color3.fromRGB(80, 170, 255), firstCatchResearch = 2 },
+	{ name = "EPIC", color = Color3.fromRGB(190, 90, 255), firstCatchResearch = 3, alert = true },
+	{ name = "LEGENDARY", color = Color3.fromRGB(255, 190, 40), firstCatchResearch = 5, alert = true },
+	{ name = "MYTHIC", color = Color3.fromRGB(255, 70, 110), firstCatchResearch = 10, alert = true },
+}
+Config.CELEBRATE_TIER = 3 -- catches at or above this tier get the big banner
+
+-- Knockouts: a monster at 0 HP is stunned for this long, then wakes up at
+-- half health and runs again. Only knocked-out monsters can be vacuumed.
+Config.KO_SECONDS = 10
+Config.WAKE_HP_FRACTION = 0.5
+
+-- ===== Weapons (bought with Cash, in this order) =====
+-- kind: "melee" hits monsters in a cone in front of you,
+--       "gun" hits the monster nearest your aim line,
+--       "explosive" damages everything within splash of the impact.
+Config.Weapons = {
+	{ id = "Fists", name = "Fists", kind = "melee", damage = 10, cooldown = 0.45, range = 6, cost = 0, desc = "Good old punches" },
+	{ id = "Bat", name = "Bat", kind = "melee", damage = 22, cooldown = 0.6, range = 8, cost = 400, desc = "Bonk. Longer reach" },
+	{ id = "Knife", name = "Knife", kind = "melee", damage = 18, cooldown = 0.28, range = 6.5, cost = 1500, desc = "Fast slashes" },
+	{ id = "Pistol", name = "Pistol", kind = "gun", damage = 30, cooldown = 0.4, range = 60, cost = 5000, desc = "Hit them from across the room" },
+	{ id = "SMG", name = "SMG", kind = "gun", damage = 14, cooldown = 0.1, range = 50, cost = 15000, desc = "Hold to spray" },
+	{ id = "AssaultRifle", name = "Assault Rifle", kind = "gun", damage = 32, cooldown = 0.15, range = 80, cost = 45000, desc = "Hard hitting and fast" },
+	{ id = "Chainsaw", name = "Chainsaw", kind = "melee", damage = 26, cooldown = 0.08, range = 9, cost = 120000, desc = "Shreds everything in front of you" },
+	{ id = "RPG", name = "RPG", kind = "explosive", damage = 600, cooldown = 2.5, range = 90, splash = 12, cost = 350000, desc = "One rocket, whole room" },
+}
+Config.WeaponIndex = {}
+for i, w in Config.Weapons do
+	Config.WeaponIndex[w.id] = i
+end
+Config.MELEE_CONE_DOT = 0.35 -- how wide a melee swing reaches (cosine of half angle)
+Config.AIM_ASSIST_STUDS = 2.5 -- gun shots snap to a monster this close to the aim line
+
 Config.RARE_ANNOUNCE_INDEX = 5
 
 -- ===== Equipment (bought with Cash, many levels) =====

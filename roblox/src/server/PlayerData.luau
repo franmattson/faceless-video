@@ -24,6 +24,9 @@ export type Data = {
 	frenzyShifts: number, -- shifts left on a bought Monster Frenzy
 	equipment: { [string]: number },
 	skills: { [string]: boolean },
+	weapons: { [string]: boolean },
+	weapon: string, -- equipped weapon id
+	dex: { [string]: number }, -- catches per monster id (Goo-dex)
 	receipts: { [string]: boolean }, -- developer-product receipts already granted
 	receiptOrder: { string },
 }
@@ -45,6 +48,9 @@ local function defaultData(): Data
 		frenzyShifts = 0,
 		equipment = equipment,
 		skills = {},
+		weapons = { Fists = true },
+		weapon = "Fists",
+		dex = {},
 		receipts = {},
 		receiptOrder = {},
 	}
@@ -68,6 +74,21 @@ local function reconcile(saved: any): Data
 	if type(saved.skills) == "table" then
 		for id in Config.SkillTree do
 			data.skills[id] = saved.skills[id] == true or nil
+		end
+	end
+	if type(saved.weapons) == "table" then
+		for id in Config.WeaponIndex do
+			if saved.weapons[id] == true then
+				data.weapons[id] = true
+			end
+		end
+	end
+	if type(saved.weapon) == "string" and data.weapons[saved.weapon] then
+		data.weapon = saved.weapon
+	end
+	if type(saved.dex) == "table" then
+		for _, g in Config.Gloops do
+			data.dex[g.id] = tonumber(saved.dex[g.id])
 		end
 	end
 	if type(saved.receiptOrder) == "table" then
@@ -140,6 +161,9 @@ function PlayerData.save(player: Player): boolean
 		frenzyShifts = data.frenzyShifts,
 		equipment = data.equipment,
 		skills = data.skills,
+		weapons = data.weapons,
+		weapon = data.weapon,
+		dex = data.dex,
 		receiptOrder = data.receiptOrder,
 	}
 	local ok, err = retry(function()
