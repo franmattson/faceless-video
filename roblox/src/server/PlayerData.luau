@@ -1,0 +1,194 @@
+-- Loads, caches and saves each player's progress.
+-- Every change to money goes through this module so saving stays consistent.
+
+local DataStoreService = game:GetService("DataStoreService")
+local Players = game:GetService("Players")
+
+local Config = require(game.ReplicatedStorage.Shared.Config)
+
+local store = DataStoreService:GetDataStore(Config.DATASTORE_NAME)
+
+local PlayerData = {}
+
+export type Data = {
+	cash: number,
+	totalEarned: number,
+	rebirths: number,
+	upgrades: { [string]: number },
+	receipts: { [string]: boolean }, -- developer-product receipts already granted
+	receiptOrder: { string },
+}
+
+local sessions: { [Player]: Data } = {}
+local loadFailed: { [Player]: boolean } = {}
+local changedCallbacks: { (Player) -> () } = {}
+
+local function defaultData(): Data
+	local upgrades = {}
+	for id in Config.Upgrades do
+		upgrades[id] = 0
+	end
+	return {
+		cash = Config.STARTING_CASH,
+		totalEarned = 0,
+		rebirths = 0,
+		upgrades = upgrades,
+		receipts = {},
+		receiptOrder = {},
+	}
+end
+
+local function reconcile(saved: any): Data
+	local data = defaultData()
+	if type(saved) ~= "table" then
+		return data
+	end
+	data.cash = tonumber(saved.cash) or data.cash
+	data.totalEarned = tonumber(saved.totalEarned) or 0
+	data.rebirths = tonumber(saved.rebirths) or 0
+	if type(saved.upgrades) == "table" then
+		for id in Config.Upgrades do
+			data.upgrades[id] = tonumber(saved.upgrades[id]) or 0
+		end
+	end
+	if type(saved.receiptOrder) == "table" then
+		for _, r in saved.receiptOrder do
+			data.receipts[r] = true
+			table.insert(data.receiptOrder, r)
+		end
+	end
+	return data
+end
+
+local function key(player: Player): string
+	return "p_" .. player.UserId
+end
+
+local function retry<T>(fn: () -> T, attempts: number): (boolean, T | string)
+	local lastErr
+	for i = 1, attempts do
+		local ok, result = pcall(fn)
+		if ok then
+			return true, result
+		end
+		lastErr = result
+		task.wait(1.5 * i)
+	end
+	return false, tostring(lastErr)
+end
+
+function PlayerData.load(player: Player): Data?
+	local ok, result = retry(function()
+		return store:GetAsync(key(player))
+	end, 4)
+	if not ok then
+		-- Never overwrite a real save with defaults: play on, but do not save.
+		warn("[PlayerData] load failed for", player.Name, result)
+		loadFailed[player] = true
+	end
+	if not player.Parent then
+		return nil
+	end
+	local data = reconcile(if ok then result else nil)
+	sessions[player] = data
+	return data
+end
+
+function PlayerData.get(player: Player): Data?
+	return sessions[player]
+end
+
+function PlayerData.save(player: Player): boolean
+	local data = sessions[player]
+	if not data or loadFailed[player] then
+		return false
+	end
+	-- Keep only the most recent receipts so the save never grows without bound.
+	while #data.receiptOrder > 50 do
+		local old = table.remove(data.receiptOrder, 1)
+		data.receipts[old] = nil
+	end
+	local payload = {
+		cash = data.cash,
+		totalEarned = data.totalEarned,
+		rebirths = data.rebirths,
+		upgrades = data.upgrades,
+		receiptOrder = data.receiptOrder,
+	}
+	local ok, err = retry(function()
+		return store:UpdateAsync(key(player), function()
+			return payload
+		end)
+	end, 3)
+	if not ok then
+		warn("[PlayerData] save failed for", player.Name, err)
+	end
+	return ok
+end
+
+function PlayerData.release(player: Player)
+	PlayerData.save(player)
+	sessions[player] = nil
+	loadFailed[player] = nil
+end
+
+function PlayerData.onChanged(callback: (Player) -> ())
+	table.insert(changedCallbacks, callback)
+end
+
+function PlayerData.changed(player: Player)
+	for _, cb in changedCallbacks do
+		task.spawn(cb, player)
+	end
+end
+
+function PlayerData.addCash(player: Player, amount: number)
+	local data = sessions[player]
+	if not data then
+		return
+	end
+	data.cash += amount
+	if amount > 0 then
+		data.totalEarned += amount
+	end
+	PlayerData.changed(player)
+end
+
+function PlayerData.trySpend(player: Player, amount: number): boolean
+	local data = sessions[player]
+	if not data or data.cash < amount then
+		return false
+	end
+	data.cash -= amount
+	PlayerData.changed(player)
+	return true
+end
+
+-- Autosave loop and shutdown save.
+task.spawn(function()
+	while true do
+		task.wait(Config.AUTOSAVE_SECONDS)
+		for player in sessions do
+			task.spawn(PlayerData.save, player)
+		end
+	end
+end)
+
+game:BindToClose(function()
+	local pending = 0
+	for player in sessions do
+		pending += 1
+		task.spawn(function()
+			PlayerData.save(player)
+			pending -= 1
+		end)
+	end
+	local start = os.clock()
+	while pending > 0 and os.clock() - start < 25 do
+		task.wait(0.2)
+	end
+end)
+
+Players.PlayerRemoving:Connect(PlayerData.release)
+
+return PlayerData
