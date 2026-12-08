@@ -154,6 +154,29 @@ Config.SKILL_COLUMNS = { "Shift", "Vents", "Luck", "Value" }
 Config.RESEARCH_PER_CAUGHT = 1 / 8
 Config.RESEARCH_PER_RARE = 1 -- extra per monster at or above RARE_ANNOUNCE_INDEX - 1
 
+-- ===== Prestige and factory floors =====
+-- Prestiging resets cash, equipment and weapons (skills, Research, the Goo-dex
+-- and anything bought with Robux stay) and unlocks the next floor down.
+-- Deeper floors: monsters are worth more, have more health, and rares are likelier.
+Config.Floors = {
+	{ name = "Bottling Floor", wall = Color3.fromRGB(85, 88, 95), floor = Color3.fromRGB(55, 58, 62), light = Color3.fromRGB(210, 255, 210), value = 1, hp = 1, luck = 0 },
+	{ name = "Sludge Works", wall = Color3.fromRGB(70, 95, 60), floor = Color3.fromRGB(45, 60, 40), light = Color3.fromRGB(170, 255, 120), value = 3, hp = 2, luck = 0.25 },
+	{ name = "Crystal Caverns", wall = Color3.fromRGB(70, 90, 130), floor = Color3.fromRGB(40, 50, 80), light = Color3.fromRGB(140, 210, 255), value = 9, hp = 4, luck = 0.5 },
+	{ name = "Gold Vault", wall = Color3.fromRGB(140, 110, 50), floor = Color3.fromRGB(80, 65, 30), light = Color3.fromRGB(255, 220, 140), value = 27, hp = 8, luck = 0.8 },
+	{ name = "The Void", wall = Color3.fromRGB(50, 30, 75), floor = Color3.fromRGB(25, 15, 40), light = Color3.fromRGB(200, 120, 255), value = 81, hp = 16, luck = 1.2 },
+}
+Config.PRESTIGE_BASE_COST = 250000
+Config.PRESTIGE_COST_GROWTH = 6 -- each prestige costs 6x the last
+Config.PRESTIGE_CASH_BONUS = 0.25 -- +25% cash on every floor per prestige, forever
+
+function Config.prestigeCost(prestige: number): number
+	return math.floor(Config.PRESTIGE_BASE_COST * Config.PRESTIGE_COST_GROWTH ^ prestige)
+end
+
+function Config.maxFloor(prestige: number): number
+	return math.min(prestige + 1, #Config.Floors)
+end
+
 -- ===== Robux =====
 -- Create these on the Creator Dashboard, then paste the numeric ids here.
 -- An id of 0 means "not set up yet": the shop shows it as Coming soon.

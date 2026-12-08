@@ -33,6 +33,7 @@ local HitEvent = remote("Hit")
 local CatchEvent = remote("Catch")
 local BuyWeaponEvent = remote("BuyWeapon")
 local EquipWeaponEvent = remote("EquipWeapon")
+local PrestigeEvent = remote("Prestige")
 remotes.Parent = ReplicatedStorage
 
 local lobby, factories = World.build()
@@ -61,6 +62,7 @@ type Phase = "lobby" | "descending" | "shift" | "closing" | "ascending"
 
 type Session = {
 	factory: World.Factory?,
+	floor: number, -- which floor (1 = B1) this or the next shift is on
 	phase: Phase,
 	phaseEndsAt: number, -- server time (workspace:GetServerTimeNow)
 	carried: { number },
@@ -112,8 +114,13 @@ local function tankCapacity(player: Player): number
 	return cap
 end
 
+local function floorTheme(player: Player)
+	local s = sessions[player]
+	return Config.Floors[if s then s.floor else 1] or Config.Floors[1]
+end
+
 local function luck(player: Player): number
-	local l = skill(player, "luck")
+	local l = skill(player, "luck") + floorTheme(player).luck
 	if Monetization.hasPass(player, "LuckyCharm") then
 		l += 1
 	end
@@ -140,7 +147,11 @@ local function shiftSeconds(player: Player): number
 end
 
 local function cashMultiplier(player: Player): number
-	local mult = 1 + skill(player, "cashMult")
+	local d = data(player)
+	local mult = (1 + skill(player, "cashMult")) * floorTheme(player).value
+	if d then
+		mult *= 1 + d.prestige * Config.PRESTIGE_CASH_BONUS
+	end
 	if Monetization.hasPass(player, "DoubleCash") then
 		mult *= 2
 	end
@@ -208,6 +219,10 @@ local function sendState(player: Player)
 		weapons = d.weapons,
 		weapon = d.weapon,
 		dex = d.dex,
+		prestige = d.prestige,
+		prestigeCost = Config.prestigeCost(d.prestige),
+		floor = s.floor,
+		maxFloor = Config.maxFloor(d.prestige),
 		carried = #s.carried,
 		capacity = tankCapacity(player),
 		queue = #s.queue,
@@ -351,6 +366,7 @@ local function spawnMonster(player: Player, s: Session)
 	end
 	local species = rollSpecies(player)
 	local info = Config.Gloops[species]
+	local hp = math.floor(info.hp * floorTheme(player).hp)
 	local vent = factory.vents[math.random(1, #factory.vents)]
 	local body, bar, tag = makeMonsterPart(species, vent.Position)
 	body.Parent = factory.monsterFolder
@@ -358,8 +374,8 @@ local function spawnMonster(player: Player, s: Session)
 		part = body,
 		species = species,
 		target = World.randomFloorPoint(factory),
-		hp = info.hp,
-		maxHp = info.hp,
+		hp = hp,
+		maxHp = hp,
 		ko = false,
 		koUntil = 0,
 		bar = bar,
@@ -746,6 +762,7 @@ local function runShift(player: Player, s: Session)
 	-- Ride down, in step with the client cinematic. The camera is still in the
 	-- lobby at first, so moving the character now is never seen.
 	setPhase(player, s, "descending", CINE.DESCEND)
+	World.applyFloor(factory, s.floor)
 	World.setDoor(factory, false, true)
 	World.setVents(factory, true)
 	setWalkSpeed(player, 0)
@@ -860,6 +877,7 @@ local function onPlayerAdded(player: Player)
 	player:SetAttribute("FactoryIndex", if factory then factory.index else nil)
 	local s: Session = {
 		factory = factory,
+		floor = Config.maxFloor(d.prestige),
 		phase = "lobby",
 		phaseEndsAt = 0,
 		carried = {},
@@ -958,13 +976,17 @@ local function rateLimited(player: Player): boolean
 	return false
 end
 
-GoToFactoryEvent.OnServerEvent:Connect(function(player)
+GoToFactoryEvent.OnServerEvent:Connect(function(player, floor)
 	if rateLimited(player) then
 		return
 	end
 	local s = sessions[player]
-	if not s or s.phase ~= "lobby" then
+	local d = data(player)
+	if not s or not d or s.phase ~= "lobby" then
 		return
+	end
+	if type(floor) == "number" and floor == floor then
+		s.floor = math.clamp(math.floor(floor), 1, Config.maxFloor(d.prestige))
 	end
 	if not s.factory then
 		s.factory = claimFactory(player)
@@ -1107,4 +1129,40 @@ EquipWeaponEvent.OnServerEvent:Connect(function(player, id)
 	if s.phase == "shift" or s.phase == "closing" then
 		giveWeapon(player)
 	end
+end)
+
+PrestigeEvent.OnServerEvent:Connect(function(player)
+	if rateLimited(player) then
+		return
+	end
+	local s = sessions[player]
+	local d = data(player)
+	if not s or not d or s.phase ~= "lobby" then
+		return
+	end
+	local cost = Config.prestigeCost(d.prestige)
+	if d.cash < cost then
+		notify(player, "You need $" .. Config.formatNumber(cost) .. " to prestige", "warn")
+		return
+	end
+	-- Reset the run. Skills, Research, the Goo-dex and Robux items stay.
+	d.prestige += 1
+	d.cash = 0
+	for id in d.equipment do
+		d.equipment[id] = 0
+	end
+	d.weapons = { Fists = true }
+	d.weapon = "Fists"
+	if d.starterClaimed then
+		for _, id in Config.STARTER_PACK.weapons do
+			d.weapons[id] = true
+			d.weapon = id
+		end
+	end
+	s.floor = Config.maxFloor(d.prestige)
+	PlayerData.changed(player)
+	PlayerData.save(player)
+	local floor = Config.Floors[s.floor]
+	notify(nil, ("%s reached Prestige %d!"):format(player.DisplayName, d.prestige), "rare")
+	notify(player, ("Floor B%d unlocked: %s"):format(s.floor, floor.name), "good")
 end)

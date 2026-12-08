@@ -82,8 +82,8 @@ label({ Size = UDim2.new(1, 0, 0, 60), Position = UDim2.new(0, 0, 0, 18), Text =
 local walletLabel = label({ Size = UDim2.new(1, 0, 0, 32), Position = UDim2.new(0, 0, 0, 80), Text = "", TextColor3 = GOLD, Parent = menu })
 
 local body = make("Frame", {
-	Size = UDim2.new(0, 760, 1, -260),
-	Position = UDim2.new(0.5, -380, 0, 124),
+	Size = UDim2.new(0, 820, 1, -300),
+	Position = UDim2.new(0.5, -410, 0, 124),
 	BackgroundColor3 = PANEL,
 	Parent = menu,
 }, { corner(16) })
@@ -125,6 +125,23 @@ starterButton.MouseButton1Click:Connect(function()
 	end
 end)
 
+-- Floor picker above the Go button.
+local selectedFloor = 1
+local lastMaxFloor = 0
+local floorPicker = make("Frame", { Size = UDim2.new(0, 360, 0, 34), Position = UDim2.new(0.5, -180, 1, -150), BackgroundTransparency = 1, Parent = menu })
+local floorPrev = button({ Size = UDim2.new(0, 40, 1, 0), BackgroundColor3 = CARD, Text = "<", Parent = floorPicker })
+local floorNext = button({ Size = UDim2.new(0, 40, 1, 0), Position = UDim2.new(1, -40, 0, 0), BackgroundColor3 = CARD, Text = ">", Parent = floorPicker })
+local floorLabel = label({ Size = UDim2.new(1, -90, 1, 0), Position = UDim2.new(0, 45, 0, 0), Text = "B1  Bottling Floor", Parent = floorPicker })
+local renderFloor: () -> () = function() end
+floorPrev.MouseButton1Click:Connect(function()
+	selectedFloor = math.max(1, selectedFloor - 1)
+	renderFloor()
+end)
+floorNext.MouseButton1Click:Connect(function()
+	selectedFloor = math.min(if state then state.maxFloor else 1, selectedFloor + 1)
+	renderFloor()
+end)
+
 local shiftInfo = label({ Size = UDim2.new(0, 500, 0, 24), Position = UDim2.new(0.5, -250, 1, -32), Text = "", TextColor3 = Color3.fromRGB(200, 190, 230), Parent = menu })
 
 local tabButtons = {}
@@ -137,7 +154,7 @@ local function showTab(name: string)
 	end
 end
 local function addTab(name: string, scroll: boolean): any
-	local b = button({ Size = UDim2.new(0.2, -8, 1, 0), BackgroundColor3 = CARD, Text = name, Parent = tabsBar })
+	local b = button({ Size = UDim2.new(1 / 6, -9, 1, 0), BackgroundColor3 = CARD, Text = name, Parent = tabsBar })
 	local page
 	if scroll then
 		page = make("ScrollingFrame", {
@@ -277,6 +294,39 @@ for i, g in Config.Gloops do
 end
 
 -- ----- Shop tab (Robux) -----
+-- ----- Prestige tab -----
+local prestigePage = addTab("PRESTIGE", false)
+local prestigeTitle = label({ Size = UDim2.new(1, 0, 0, 40), Position = UDim2.new(0, 0, 0, 6), Text = "", TextColor3 = GOLD, Parent = prestigePage })
+local prestigeBody = label({
+	Size = UDim2.new(1, -30, 0, 190),
+	Position = UDim2.new(0, 15, 0, 54),
+	TextScaled = false,
+	TextSize = 19,
+	TextWrapped = true,
+	TextYAlignment = Enum.TextYAlignment.Top,
+	TextXAlignment = Enum.TextXAlignment.Left,
+	Text = "",
+	Parent = prestigePage,
+})
+local prestigeButton = button({ Size = UDim2.new(0, 320, 0, 60), Position = UDim2.new(0.5, -160, 1, -74), BackgroundColor3 = Color3.fromRGB(180, 80, 220), Text = "", Parent = prestigePage })
+local prestigeArmed = false
+prestigeButton.MouseButton1Click:Connect(function()
+	if not state or state.cash < state.prestigeCost then
+		return
+	end
+	if not prestigeArmed then
+		-- Second click confirms, so nobody resets by accident.
+		prestigeArmed = true
+		prestigeButton.Text = "CLICK AGAIN TO CONFIRM"
+		task.delay(3, function()
+			prestigeArmed = false
+		end)
+		return
+	end
+	prestigeArmed = false
+	Remotes.Prestige:FireServer()
+end)
+
 local shopPage = addTab("SHOP", true)
 local passButtons = {}
 local order = 0
@@ -320,7 +370,7 @@ local oddsLabel = label({
 showTab("EQUIPMENT")
 
 goButton.MouseButton1Click:Connect(function()
-	Remotes.GoToFactory:FireServer()
+	Remotes.GoToFactory:FireServer(selectedFloor)
 end)
 
 -- ===================================================================
@@ -555,14 +605,19 @@ local function playDescend()
 	if not alive() then return end
 	slideLobbyDoors(false, 0.01)
 	shake = 0.25
-	floorCounter(token, { "LOBBY", "B1", "B2", "B3" }, 0.45)
+	local down = { "LOBBY" }
+	for i = 1, (if state then state.floor else 1) do
+		table.insert(down, "B" .. i)
+	end
+	floorCounter(token, down, 1.8 / #down)
 	if not alive() then return end
 
 	local anchor = myFactoryAnchor()
 	if anchor then
 		cut(elevatorShot(anchor))
 	end
-	coverLabel.Text = "FACTORY FLOOR"
+	local theme = Config.Floors[if state then state.floor else 1]
+	coverLabel.Text = theme.name:upper()
 	blackout(false, 0.5)
 	shake = 0.12
 	-- Wait for the door to open (server does it at DOOR_OPEN_AT).
@@ -611,7 +666,12 @@ local function playAscend()
 	task.wait(0.35)
 	if not alive() then return end
 	shake = 0.25
-	floorCounter(token, { "B3", "B2", "B1", "LOBBY" }, 0.4)
+	local up = {}
+	for i = (if state then state.floor else 1), 1, -1 do
+		table.insert(up, "B" .. i)
+	end
+	table.insert(up, "LOBBY")
+	floorCounter(token, up, 1.6 / #up)
 	if not alive() then return end
 
 	-- Arrive: doors open on the lobby, then the camera pulls back to the menu view.
@@ -756,6 +816,30 @@ local function render()
 		end
 	end
 
+	if state.maxFloor ~= lastMaxFloor then
+		-- New floor unlocked (or first load): jump to the deepest one.
+		lastMaxFloor = state.maxFloor
+		selectedFloor = state.maxFloor
+	end
+	renderFloor()
+	local nextFloor = Config.Floors[math.min(state.prestige + 2, #Config.Floors)]
+	prestigeTitle.Text = ("PRESTIGE %d"):format(state.prestige)
+	local lines = {
+		("Prestige for $%s to %s."):format(
+			Config.formatNumber(state.prestigeCost),
+			if state.prestige + 2 <= #Config.Floors then ("unlock floor B%d: %s (x%d value, x%d monster health)"):format(state.prestige + 2, nextFloor.name, nextFloor.value, nextFloor.hp) else "earn a bigger bonus"
+		),
+		("You also get +%d%% cash on every floor, forever."):format(Config.PRESTIGE_CASH_BONUS * 100),
+		"",
+		"Resets: cash, equipment and weapons.",
+		"Keeps: skill tree, Research, Goo-dex and everything bought with Robux.",
+	}
+	prestigeBody.Text = table.concat(lines, "\n")
+	if not prestigeArmed then
+		prestigeButton.Text = "PRESTIGE  ($" .. Config.formatNumber(state.prestigeCost) .. ")"
+	end
+	prestigeButton.BackgroundColor3 = if state.cash >= state.prestigeCost then Color3.fromRGB(180, 80, 220) else GREY
+
 	starter.Visible = not state.passes.StarterPack
 	for key, b in passButtons do
 		if state.passes[key] then
@@ -778,6 +862,18 @@ local function render()
 	hopperLabel.Text = ("Hopper %d"):format(state.queue)
 	earnedLabel.Text = "+$" .. Config.formatNumber(state.shiftEarned)
 	phaseLabel.Text = if state.phase == "closing" then "FACTORY CLOSING - UNLOAD NOW!" else ""
+end
+
+renderFloor = function()
+	if not state then
+		return
+	end
+	selectedFloor = math.clamp(selectedFloor, 1, state.maxFloor)
+	local theme = Config.Floors[selectedFloor]
+	floorLabel.Text = ("B%d  %s  (x%d)"):format(selectedFloor, theme.name, theme.value)
+	floorLabel.TextColor3 = theme.light
+	floorPrev.Visible = selectedFloor > 1
+	floorNext.Visible = selectedFloor < state.maxFloor
 end
 
 Remotes.State.OnClientEvent:Connect(function(newState)

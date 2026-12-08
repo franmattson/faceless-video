@@ -28,6 +28,7 @@ export type Data = {
 	weapon: string, -- equipped weapon id
 	dex: { [string]: number }, -- catches per monster id (Goo-dex)
 	starterClaimed: boolean,
+	prestige: number,
 	receipts: { [string]: boolean }, -- developer-product receipts already granted
 	receiptOrder: { string },
 }
@@ -53,6 +54,7 @@ local function defaultData(): Data
 		weapon = "Fists",
 		dex = {},
 		starterClaimed = false,
+		prestige = 0,
 		receipts = {},
 		receiptOrder = {},
 	}
@@ -94,6 +96,7 @@ local function reconcile(saved: any): Data
 		end
 	end
 	data.starterClaimed = saved.starterClaimed == true
+	data.prestige = tonumber(saved.prestige) or 0
 	if type(saved.receiptOrder) == "table" then
 		for _, r in saved.receiptOrder do
 			data.receipts[r] = true
@@ -168,6 +171,7 @@ function PlayerData.save(player: Player): boolean
 		weapon = data.weapon,
 		dex = data.dex,
 		starterClaimed = data.starterClaimed,
+		prestige = data.prestige,
 		receiptOrder = data.receiptOrder,
 	}
 	local ok, err = retry(function()

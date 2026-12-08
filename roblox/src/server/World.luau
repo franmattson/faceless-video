@@ -335,6 +335,27 @@ function World.setDoor(factory: Factory, open: boolean, instant: boolean?)
 	end
 end
 
+-- Repaint a factory for the floor it is being used as.
+function World.applyFloor(factory: Factory, floorIndex: number)
+	local theme = Config.Floors[floorIndex] or Config.Floors[1]
+	for _, child in factory.model:GetChildren() do
+		if child:IsA("BasePart") then
+			local name = child.Name
+			if name == "Floor" then
+				child.Color = theme.floor
+			elseif string.sub(name, 1, 4) == "Wall" then
+				child.Color = theme.wall
+			elseif name == "Light" then
+				child.Color = theme.light
+				local light = child:FindFirstChildOfClass("PointLight")
+				if light then
+					light.Color = theme.light
+				end
+			end
+		end
+	end
+end
+
 function World.setVents(factory: Factory, on: boolean)
 	for _, child in factory.model:GetChildren() do
 		if child:GetAttribute("VentGlow") then

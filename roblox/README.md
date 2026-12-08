@@ -13,6 +13,18 @@ Every name, creature and building here is our own. The whole map is built from c
 5. **Closing.** 10 seconds before the end, the vents shut and an alarm warns you. Anything still in your tank when the timer ends is lost. Anything in the hopper still gets sold.
 6. **Elevator up.** Another cinematic: the doors shut on the factory, the floor counter climbs back to the lobby, and the camera pulls back to the menu with a shift summary: cash, catches, best catch, and Research earned.
 
+**Prestige and deeper floors.** The Prestige tab resets your cash, equipment and weapons for good: you keep skills, Research, the Goo-dex and anything bought with Robux. Each prestige unlocks the next floor down and adds +25% cash on every floor. Pick your floor above the Go to Factory button; the elevator ride counts down to it and the factory is repainted in that floor's colours.
+
+| Floor | Name | Monster value | Monster health | Extra luck | Unlocked at |
+|---|---|---|---|---|---|
+| B1 | Bottling Floor | x1 | x1 | +0% | start |
+| B2 | Sludge Works | x3 | x2 | +25% | Prestige 1 ($250K) |
+| B3 | Crystal Caverns | x9 | x4 | +50% | Prestige 2 ($1.5M) |
+| B4 | Gold Vault | x27 | x8 | +80% | Prestige 3 ($9M) |
+| B5 | The Void | x81 | x16 | +120% | Prestige 4 ($54M) |
+
+Prestiging past 4 keeps adding the +25% cash bonus.
+
 **Global leaderboard.** A board next to every hopper shows the top 10 players by all-time cash earned, across all servers. Before the game is published it shows the players in the current server instead.
 
 **Weapons** (bought with Cash, in order; click or tap to attack, hold for automatic weapons):
