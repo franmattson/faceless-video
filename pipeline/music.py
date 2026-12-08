@@ -3,7 +3,7 @@ import numpy as np
 def note(m): return 440 * 2 ** ((m - 69) / 12)
 def music(dur, sr=22050, bpm=70, seed=1):
     rng = np.random.default_rng(seed)
-    n = int(dur * sr); out = np.zeros(n + sr * 4, np.float32)
+    n = int(dur * sr); out = np.zeros(n + sr * 12, np.float32)
     beat = 60 / bpm; bar = beat * 4
     # Am, F, Dm, E  (eerie minor loop)
     chords = [[57, 60, 64], [53, 57, 60], [50, 53, 57], [52, 56, 59]]
