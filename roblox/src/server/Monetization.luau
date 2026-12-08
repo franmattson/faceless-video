@@ -51,6 +51,15 @@ function Monetization.ownedPasses(player: Player): { [string]: boolean }
 	return owned[player] or {}
 end
 
+local ammoRefill: (Player) -> boolean = function()
+	return false
+end
+
+-- The game loop refills ammo; returns false when the player is not on a shift.
+function Monetization.setAmmoRefill(fn: (Player) -> boolean)
+	ammoRefill = fn
+end
+
 -- The game loop tells us what one shift is worth, to size cash packs.
 function Monetization.setIncomeFunction(fn: (Player) -> number)
 	incomePerShift = fn
@@ -93,6 +102,9 @@ local function grantProduct(player: Player, productKey: string): boolean
 		PlayerData.addCash(player, amount)
 	elseif product.kind == "research" then
 		data.research += product.amount
+	elseif product.kind == "ammo" then
+		-- Only grantable mid-shift; otherwise Roblox holds the purchase and retries.
+		return ammoRefill(player)
 	elseif product.kind == "frenzy" then
 		data.frenzyShifts += product.shifts
 	else

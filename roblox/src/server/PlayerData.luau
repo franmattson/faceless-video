@@ -25,7 +25,8 @@ export type Data = {
 	equipment: { [string]: number },
 	skills: { [string]: boolean },
 	weapons: { [string]: boolean },
-	weapon: string, -- equipped weapon id
+	weapon: string, -- weapon you start each shift holding
+	ammoLevels: { [string]: number }, -- ammo upgrade level per weapon
 	dex: { [string]: number }, -- catches per monster id (Goo-dex)
 	starterClaimed: boolean,
 	prestige: number,
@@ -52,6 +53,7 @@ local function defaultData(): Data
 		skills = {},
 		weapons = { Fists = true },
 		weapon = "Fists",
+		ammoLevels = {},
 		dex = {},
 		starterClaimed = false,
 		prestige = 0,
@@ -89,6 +91,11 @@ local function reconcile(saved: any): Data
 	end
 	if type(saved.weapon) == "string" and data.weapons[saved.weapon] then
 		data.weapon = saved.weapon
+	end
+	if type(saved.ammoLevels) == "table" then
+		for id in Config.WeaponIndex do
+			data.ammoLevels[id] = tonumber(saved.ammoLevels[id])
+		end
 	end
 	if type(saved.dex) == "table" then
 		for _, g in Config.Gloops do
@@ -169,6 +176,7 @@ function PlayerData.save(player: Player): boolean
 		skills = data.skills,
 		weapons = data.weapons,
 		weapon = data.weapon,
+		ammoLevels = data.ammoLevels,
 		dex = data.dex,
 		starterClaimed = data.starterClaimed,
 		prestige = data.prestige,

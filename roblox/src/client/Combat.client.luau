@@ -146,6 +146,11 @@ local function fire(screenPos: Vector2)
 	if t - lastShot < def.cooldown then
 		return
 	end
+	local tool = currentTool()
+	local ammo = tool and tool:GetAttribute("Ammo")
+	if type(ammo) == "number" and ammo <= 0 then
+		return
+	end
 	lastShot = t
 	local aim = aimPoint(screenPos)
 	Remotes.Attack:FireServer(aim)
@@ -330,6 +335,70 @@ Remotes.Catch.OnClientEvent:Connect(function(catch)
 			end
 		end
 	end)
+end)
+
+-- Ammo counter and Ammo Refill button (bottom right) while on shift.
+local MarketplaceService = game:GetService("MarketplaceService")
+local ammoFrame = Instance.new("Frame")
+ammoFrame.Size = UDim2.fromOffset(230, 96)
+ammoFrame.Position = UDim2.new(1, -246, 1, -170)
+ammoFrame.BackgroundColor3 = Color3.fromRGB(28, 24, 40)
+ammoFrame.BackgroundTransparency = 0.2
+ammoFrame.Visible = false
+ammoFrame.Parent = gui
+local ammoCorner = Instance.new("UICorner")
+ammoCorner.CornerRadius = UDim.new(0, 12)
+ammoCorner.Parent = ammoFrame
+local weaponName = Instance.new("TextLabel")
+weaponName.Size = UDim2.new(1, -16, 0, 24)
+weaponName.Position = UDim2.fromOffset(8, 4)
+weaponName.BackgroundTransparency = 1
+weaponName.Font = Enum.Font.FredokaOne
+weaponName.TextScaled = true
+weaponName.TextColor3 = Color3.new(1, 1, 1)
+weaponName.TextXAlignment = Enum.TextXAlignment.Left
+weaponName.Parent = ammoFrame
+local ammoLabel = weaponName:Clone()
+ammoLabel.Size = UDim2.new(1, -16, 0, 30)
+ammoLabel.Position = UDim2.fromOffset(8, 28)
+ammoLabel.TextColor3 = Color3.fromRGB(255, 205, 60)
+ammoLabel.Parent = ammoFrame
+local refill = Instance.new("TextButton")
+refill.Size = UDim2.new(1, -16, 0, 28)
+refill.Position = UDim2.fromOffset(8, 62)
+refill.BackgroundColor3 = Color3.fromRGB(90, 190, 255)
+refill.Font = Enum.Font.FredokaOne
+refill.TextScaled = true
+refill.TextColor3 = Color3.fromRGB(28, 24, 40)
+local refillProduct = Config.Products.AmmoRefill
+refill.Text = if refillProduct.id == 0 then "Refill ammo (soon)" else "REFILL AMMO  R$ " .. refillProduct.price
+refill.Parent = ammoFrame
+local refillCorner = Instance.new("UICorner")
+refillCorner.CornerRadius = UDim.new(0, 8)
+refillCorner.Parent = refill
+refill.MouseButton1Click:Connect(function()
+	if refillProduct.id ~= 0 then
+		MarketplaceService:PromptProductPurchase(player, refillProduct.id)
+	end
+end)
+RunService.RenderStepped:Connect(function()
+	local on = inShift()
+	ammoFrame.Visible = on
+	if not on then
+		return
+	end
+	local tool = currentTool()
+	local def = weaponDef()
+	weaponName.Text = def.name .. "   (keys 1-8 to switch)"
+	local ammo = tool and tool:GetAttribute("Ammo")
+	local max = tool and tool:GetAttribute("MaxAmmo")
+	if type(ammo) == "number" then
+		ammoLabel.Text = ("%d / %d"):format(ammo, if type(max) == "number" then max else ammo)
+		ammoLabel.TextColor3 = if ammo <= (if type(max) == "number" then max * 0.2 else 5) then Color3.fromRGB(255, 90, 70) else Color3.fromRGB(255, 205, 60)
+	else
+		ammoLabel.Text = "Unlimited"
+		ammoLabel.TextColor3 = Color3.fromRGB(255, 205, 60)
+	end
 end)
 
 -- Crosshair while on shift (mouse users).

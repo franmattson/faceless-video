@@ -12,6 +12,7 @@ local World = {}
 export type Factory = {
 	index: number,
 	doorClosed: CFrame,
+	endShiftPrompt: ProximityPrompt,
 	leaderboard: Frame,
 	model: Model,
 	origin: CFrame,
@@ -222,6 +223,27 @@ local function buildFactory(root: Folder, index: number): Factory
 		Parent = model,
 	})
 
+	-- Big red End Shift button on the wall beside the elevator door.
+	part({ Name = "EndShiftPanel", Size = Vector3.new(4, 5, 0.4), CFrame = origin * CFrame.new(10, 4.5, zS - 0.2), Color = Color3.fromRGB(60, 60, 66), Material = Enum.Material.Metal, Parent = model })
+	local endButton = part({
+		Name = "EndShiftButton",
+		Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(0.6, 2.6, 2.6),
+		CFrame = origin * CFrame.new(10, 5, zS - 0.5) * CFrame.Angles(0, math.rad(90), 0),
+		Color = Color3.fromRGB(220, 40, 40),
+		Material = Enum.Material.Neon,
+		Parent = model,
+	})
+	billboard(endButton, "END SHIFT", UDim2.fromOffset(140, 34), 2.6, Color3.fromRGB(255, 120, 120))
+	local endPrompt = Instance.new("ProximityPrompt")
+	endPrompt.ActionText = "End Shift Early"
+	endPrompt.ObjectText = "Unload your tank first!"
+	endPrompt.HoldDuration = 1
+	endPrompt.MaxActivationDistance = 10
+	endPrompt.RequiresLineOfSight = false
+	endPrompt.Enabled = false
+	endPrompt.Parent = endButton
+
 	-- Marks the elevator mouth so client cinematics can place the camera.
 	part({ Name = "CamAnchor", Size = Vector3.one, Transparency = 1, CanCollide = false, CanQuery = false, CFrame = origin * CFrame.new(0, 0, zS), Parent = model })
 
@@ -309,6 +331,7 @@ local function buildFactory(root: Folder, index: number): Factory
 	return {
 		index = index,
 		doorClosed = door.CFrame,
+		endShiftPrompt = endPrompt,
 		leaderboard = boardFrame,
 		model = model,
 		origin = origin,

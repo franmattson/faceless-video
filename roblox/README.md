@@ -13,7 +13,7 @@ Every name, creature and building here is our own. The whole map is built from c
 5. **Closing.** 10 seconds before the end, the vents shut and an alarm warns you. Anything still in your tank when the timer ends is lost. Anything in the hopper still gets sold.
 6. **Elevator up.** Another cinematic: the doors shut on the factory, the floor counter climbs back to the lobby, and the camera pulls back to the menu with a shift summary: cash, catches, best catch, and Research earned.
 
-**Prestige and deeper floors.** The Prestige tab resets your cash, equipment and weapons for good: you keep skills, Research, the Goo-dex and anything bought with Robux. Each prestige unlocks the next floor down and adds +25% cash on every floor. Pick your floor above the Go to Factory button; the elevator ride counts down to it. Each floor has its own look: B1 bottle racks and ceiling pipes, B2 bubbling sludge pools, rusty barrels and dripping pipes, B3 glowing crystal clusters and stalactites, B4 giant vault doors, gold bar stacks and chandeliers, B5 floating cubes, glowing rifts and a neon floor grid, plus its own materials and lighting tint.
+**Prestige and deeper floors.** The Prestige tab resets your cash, equipment, weapons and ammo upgrades: you keep skills, Research, the Goo-dex and anything bought with Robux. Each prestige unlocks the next floor down and adds +25% cash on every floor. Pick your floor above the Go to Factory button; the elevator ride counts down to it. Each floor has its own look: B1 bottle racks and ceiling pipes, B2 bubbling sludge pools, rusty barrels and dripping pipes, B3 glowing crystal clusters and stalactites, B4 giant vault doors, gold bar stacks and chandeliers, B5 floating cubes, glowing rifts and a neon floor grid, plus its own materials and lighting tint.
 
 | Floor | Name | Monster value | Monster health | Extra luck | Unlocked at |
 |---|---|---|---|---|---|
@@ -27,18 +27,18 @@ Prestiging past 4 keeps adding the +25% cash bonus.
 
 **Global leaderboard.** A board next to every hopper shows the top 10 players by all-time cash earned, across all servers. Before the game is published it shows the players in the current server instead.
 
-**Weapons** (bought with Cash, in order; click or tap to attack, hold for automatic weapons):
+**Weapons** (bought with Cash, in order; click or tap to attack, hold for automatic weapons). You carry every weapon you own on a shift (hotbar, keys 1 to 8). Each one except fists has limited ammo per shift; when it runs dry it is dropped and you switch to the best weapon you have left. Every weapon has 6 cash **ammo upgrades** (+35% ammo each) in the Weapons tab. An **End Shift Early** button next to the elevator (hold E or tap) sends you back up before the timer ends; hopper contents still sell, but unload your tank first.
 
-| Weapon | Damage | Attack every | Style | Cost |
-|---|---|---|---|---|
-| Fists | 10 | 0.45s | melee | free |
-| Bat | 22 | 0.6s | melee, longer reach | $400 |
-| Knife | 18 | 0.28s | melee, fast | $1.5K |
-| Pistol | 30 | 0.4s | gun | $5K |
-| SMG | 14 | 0.1s | gun, hold to fire | $15K |
-| Assault Rifle | 32 | 0.15s | gun, hold to fire | $45K |
-| Chainsaw | 26 | 0.08s | melee, hits everything in front | $120K |
-| RPG | 600 | 2.5s | explosive splash | $350K |
+| Weapon | Damage | Attack every | Style | Base ammo per shift | Cost |
+|---|---|---|---|---|---|
+| Fists | 10 | 0.45s | melee | unlimited | free |
+| Bat | 22 | 0.6s | melee, longer reach | 60 swings | $400 |
+| Knife | 18 | 0.28s | melee, fast | 100 swings | $1.5K |
+| Pistol | 30 | 0.4s | gun | 48 | $5K |
+| SMG | 14 | 0.1s | gun, hold to fire | 240 | $15K |
+| Assault Rifle | 32 | 0.15s | gun, hold to fire | 180 | $45K |
+| Chainsaw | 26 | 0.08s | melee, hits everything in front | 250 fuel | $120K |
+| RPG | 600 | 2.5s | explosive splash | 4 rockets | $350K |
 
 **Rare catches feel big.** Monsters have rarity tiers (Common, Uncommon, Rare, Epic, Legendary, Mythic). Epic and up glow through walls, sparkle, and trigger a "crawled out of a vent!" alert. Knockouts punch the camera, and catching a Rare or better throws a full-screen banner with confetti (Legendary and Mythic also flash the screen). The **Goo-dex** tab in the menu fills in as you discover each monster, and every first catch pays bonus Research (1 to 10 by rarity).
 
@@ -78,6 +78,7 @@ Catching a Golden Gobbet or Void Wisp is announced to the whole server.
 | Mega Tank | Carry twice as many monsters | R$99 |
 | Lucky Charm | +100% luck | R$249 |
 | Double Overtime | +60s on every shift | R$149 |
+| Bottomless Mags | +50% ammo on every weapon | R$249 |
 
 **Developer products** (buy again and again):
 
@@ -85,6 +86,7 @@ Catching a Golden Gobbet or Void Wisp is announced to the whole server.
 |---|---|---|
 | Pile of Cash | About 3 shifts' worth of the buyer's cash | R$25 |
 | Vault of Cash | About 15 shifts' worth | R$99 |
+| Ammo Refill | Refill every weapon mid-shift (button on the shift HUD) | R$19 |
 | Research Grant | +5 Research for the skill tree | R$49 |
 | Monster Frenzy | Next 3 shifts: 3x spawns and +50% luck | R$49 |
 
@@ -132,6 +134,6 @@ Then:
 ## Turning on Robux items
 
 1. Publish the place (File > Publish to Roblox).
-2. On the Creator Dashboard, open the experience > Monetization, and create the 6 passes and 4 products above.
+2. On the Creator Dashboard, open the experience > Monetization, and create the 7 passes and 5 products above.
 3. Paste each numeric id into `Config.GamePasses` / `Config.Products` in `Config.luau`. Items with id 0 show as "Coming soon".
 4. Test purchases in Studio are free and do not charge Robux.

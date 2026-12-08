@@ -220,7 +220,19 @@ for i, w in Config.Weapons do
 			Remotes.BuyWeapon:FireServer(w.id)
 		end
 	end)
-	weaponRows[w.id] = { title = t, desc = d, button = b }
+	-- Ammo upgrade button (not for fists, which never run out).
+	local ammoButton
+	if w.ammo then
+		b.Size = UDim2.new(0.17, 0, 0.7, 0)
+		b.Position = UDim2.new(0.81, 0, 0.15, 0)
+		t.Size = UDim2.new(0.6, 0, 0.46, 0)
+		d.Size = UDim2.new(0.6, 0, 0.36, 0)
+		ammoButton = button({ Size = UDim2.new(0.17, 0, 0.7, 0), Position = UDim2.new(0.625, 0, 0.15, 0), BackgroundColor3 = BLUE, TextColor3 = BG, Text = "", Parent = b.Parent })
+		ammoButton.MouseButton1Click:Connect(function()
+			Remotes.UpgradeAmmo:FireServer(w.id)
+		end)
+	end
+	weaponRows[w.id] = { title = t, desc = d, button = b, ammo = ammoButton }
 end
 
 -- ----- Skill tree tab -----
@@ -377,6 +389,9 @@ for key, pass in Config.GamePasses do
 	passButtons[key] = b
 end
 for _, product in Config.Products do
+	if product.shiftOnly then
+		continue -- bought from the shift HUD instead
+	end
 	order += 1
 	local _, _, b = row(shopPage, 50 + order, product.name, product.desc, BLUE)
 	b.TextColor3 = BG
@@ -806,9 +821,24 @@ local function render()
 		end
 	end
 
+	local ammoMult = if state.passes.BottomlessMags then 1.5 else 1
 	for i, w in Config.Weapons do
 		local r = weaponRows[w.id]
 		local prev = Config.Weapons[i - 1]
+		local level = state.ammoLevels[w.id] or 0
+		local ammoNow = Config.weaponAmmo(w, level)
+		r.title.Text = if ammoNow then ("%s  (%d ammo per shift)"):format(w.name, math.floor(ammoNow * ammoMult)) else w.name .. "  (never runs out)"
+		if r.ammo then
+			local cost = Config.ammoUpgradeCost(w, level)
+			r.ammo.Visible = state.weapons[w.id] == true
+			if cost then
+				r.ammo.Text = "+AMMO $" .. Config.formatNumber(cost)
+				r.ammo.BackgroundColor3 = if state.cash >= cost then BLUE else GREY
+			else
+				r.ammo.Text = "AMMO MAX"
+				r.ammo.BackgroundColor3 = GREY
+			end
+		end
 		if state.weapon == w.id then
 			r.button.Text = "EQUIPPED"
 			r.button.BackgroundColor3 = BLUE
@@ -877,7 +907,7 @@ local function render()
 		),
 		("You also get +%d%% cash on every floor, forever."):format(Config.PRESTIGE_CASH_BONUS * 100),
 		"",
-		"Resets: cash, equipment and weapons.",
+		"Resets: cash, equipment, weapons and ammo upgrades.",
 		"Keeps: skill tree, Research, Goo-dex and everything bought with Robux.",
 	}
 	prestigeBody.Text = table.concat(lines, "\n")

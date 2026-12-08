@@ -74,15 +74,37 @@ Config.WAKE_HP_FRACTION = 0.5
 --       "gun" hits the monster nearest your aim line,
 --       "explosive" damages everything within splash of the impact.
 Config.Weapons = {
+	-- ammo: uses per shift (swings for melee, fuel for the chainsaw). nil = never runs out.
 	{ id = "Fists", name = "Fists", kind = "melee", damage = 10, cooldown = 0.45, range = 6, cost = 0, desc = "Good old punches" },
-	{ id = "Bat", name = "Bat", kind = "melee", damage = 22, cooldown = 0.6, range = 8, cost = 400, desc = "Bonk. Longer reach" },
-	{ id = "Knife", name = "Knife", kind = "melee", damage = 18, cooldown = 0.28, range = 6.5, cost = 1500, desc = "Fast slashes" },
-	{ id = "Pistol", name = "Pistol", kind = "gun", damage = 30, cooldown = 0.4, range = 60, cost = 5000, desc = "Hit them from across the room" },
-	{ id = "SMG", name = "SMG", kind = "gun", damage = 14, cooldown = 0.1, range = 50, cost = 15000, desc = "Hold to spray" },
-	{ id = "AssaultRifle", name = "Assault Rifle", kind = "gun", damage = 32, cooldown = 0.15, range = 80, cost = 45000, desc = "Hard hitting and fast" },
-	{ id = "Chainsaw", name = "Chainsaw", kind = "melee", damage = 26, cooldown = 0.08, range = 9, cost = 120000, desc = "Shreds everything in front of you" },
-	{ id = "RPG", name = "RPG", kind = "explosive", damage = 600, cooldown = 2.5, range = 90, splash = 12, cost = 350000, desc = "One rocket, whole room" },
+	{ id = "Bat", name = "Bat", kind = "melee", damage = 22, cooldown = 0.6, range = 8, cost = 400, ammo = 60, desc = "Bonk. Longer reach" },
+	{ id = "Knife", name = "Knife", kind = "melee", damage = 18, cooldown = 0.28, range = 6.5, cost = 1500, ammo = 100, desc = "Fast slashes" },
+	{ id = "Pistol", name = "Pistol", kind = "gun", damage = 30, cooldown = 0.4, range = 60, cost = 5000, ammo = 48, desc = "Hit them from across the room" },
+	{ id = "SMG", name = "SMG", kind = "gun", damage = 14, cooldown = 0.1, range = 50, cost = 15000, ammo = 240, desc = "Hold to spray" },
+	{ id = "AssaultRifle", name = "Assault Rifle", kind = "gun", damage = 32, cooldown = 0.15, range = 80, cost = 45000, ammo = 180, desc = "Hard hitting and fast" },
+	{ id = "Chainsaw", name = "Chainsaw", kind = "melee", damage = 26, cooldown = 0.08, range = 9, cost = 120000, ammo = 250, desc = "Shreds everything in front of you" },
+	{ id = "RPG", name = "RPG", kind = "explosive", damage = 600, cooldown = 2.5, range = 90, splash = 12, cost = 350000, ammo = 4, desc = "One rocket, whole room" },
 }
+-- Per-weapon ammo upgrades (bought with Cash in the Weapons tab).
+-- Each level adds AMMO_UPGRADE_STEP of the base ammo; cost grows per level.
+Config.AMMO_UPGRADE_MAX = 6
+Config.AMMO_UPGRADE_STEP = 0.35
+Config.AMMO_UPGRADE_COST_FRACTION = 0.3 -- level 1 costs 30% of the weapon's price
+Config.AMMO_UPGRADE_GROWTH = 1.9
+
+function Config.weaponAmmo(def, level: number): number?
+	if not def.ammo then
+		return nil
+	end
+	return math.floor(def.ammo * (1 + Config.AMMO_UPGRADE_STEP * level))
+end
+
+function Config.ammoUpgradeCost(def, level: number): number?
+	if not def.ammo or level >= Config.AMMO_UPGRADE_MAX then
+		return nil
+	end
+	return math.floor(math.max(100, def.cost * Config.AMMO_UPGRADE_COST_FRACTION) * Config.AMMO_UPGRADE_GROWTH ^ level)
+end
+
 Config.WeaponIndex = {}
 for i, w in Config.Weapons do
 	Config.WeaponIndex[w.id] = i
@@ -199,6 +221,7 @@ Config.GamePasses = {
 	MegaTank = { id = 0, name = "Mega Tank", desc = "Carry twice as many monsters", price = 99 },
 	LuckyCharm = { id = 0, name = "Lucky Charm", desc = "+100% luck on every spawn", price = 249 },
 	LongShifts = { id = 0, name = "Double Overtime", desc = "+60s on every shift", price = 149 },
+	BottomlessMags = { id = 0, name = "Bottomless Mags", desc = "+50% ammo on every weapon, forever", price = 249 },
 }
 
 -- What the Starter Pack pass gives, once, the first time we see you own it.
@@ -214,6 +237,7 @@ Config.Products = {
 	CashSmall = { id = 0, name = "Pile of Cash", desc = "About 3 shifts of cash", kind = "cash", shifts = 3, minimum = 500, price = 25 },
 	CashLarge = { id = 0, name = "Vault of Cash", desc = "About 15 shifts of cash", kind = "cash", shifts = 15, minimum = 5000, price = 99 },
 	Research = { id = 0, name = "Research Grant", desc = "+5 Research for the skill tree", kind = "research", amount = 5, price = 49 },
+	AmmoRefill = { id = 0, name = "Ammo Refill", desc = "Refill every weapon right now (during a shift)", kind = "ammo", shiftOnly = true, price = 19 },
 	Frenzy = { id = 0, name = "Monster Frenzy", desc = "Your next 3 shifts: 3x spawns and +50% luck", kind = "frenzy", shifts = 3, price = 49 },
 }
 Config.FRENZY_RATE_MULT = 3

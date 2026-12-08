@@ -35,6 +35,7 @@ local CatchEvent = remote("Catch")
 local BuyWeaponEvent = remote("BuyWeapon")
 local EquipWeaponEvent = remote("EquipWeapon")
 local PrestigeEvent = remote("Prestige")
+local UpgradeAmmoEvent = remote("UpgradeAmmo")
 local DevCashEvent = remote("DevCash")
 remotes.Parent = ReplicatedStorage
 
@@ -78,6 +79,8 @@ type Session = {
 	lastRequest: number,
 	lastFullWarn: number,
 	lastAttack: number,
+	ammo: { [string]: number }, -- ammo left this shift per weapon
+	endEarly: boolean,
 	dirty: boolean,
 	leaderCash: NumberValue,
 }
@@ -138,6 +141,11 @@ local function spawnInterval(player: Player): number
 		t /= Config.FRENZY_RATE_MULT
 	end
 	return t
+end
+
+-- Bottomless Mags pass: +50% ammo on every weapon.
+local function ammoMultiplier(player: Player): number
+	return if Monetization.hasPass(player, "BottomlessMags") then 1.5 else 1
 end
 
 local function shiftSeconds(player: Player): number
@@ -220,6 +228,7 @@ local function sendState(player: Player)
 		skills = d.skills,
 		weapons = d.weapons,
 		weapon = d.weapon,
+		ammoLevels = d.ammoLevels,
 		dex = d.dex,
 		prestige = d.prestige,
 		prestigeCost = Config.prestigeCost(d.prestige),
@@ -568,29 +577,7 @@ local function damageMonster(player: Player, s: Session, m: Monster, amount: num
 	})
 end
 
-local function giveWeapon(player: Player)
-	local d = data(player)
-	local character = player.Character
-	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-	if not d or not humanoid then
-		return
-	end
-	local backpack = player:FindFirstChildOfClass("Backpack")
-	for _, container in { backpack, character } do
-		if container then
-			for _, item in container:GetChildren() do
-				if item:IsA("Tool") and item:GetAttribute("WeaponId") then
-					item:Destroy()
-				end
-			end
-		end
-	end
-	local tool = Weapons.buildTool(d.weapon)
-	tool.Parent = backpack
-	humanoid:EquipTool(tool)
-end
-
-local function takeWeapon(player: Player)
+local function removeWeaponTools(player: Player)
 	for _, container in { player:FindFirstChildOfClass("Backpack"), player.Character } do
 		if container then
 			for _, item in container:GetChildren() do
@@ -601,6 +588,99 @@ local function takeWeapon(player: Player)
 		end
 	end
 end
+
+local function findTool(player: Player, id: string): Tool?
+	for _, container in { player.Character, player:FindFirstChildOfClass("Backpack") } do
+		if container then
+			for _, item in container:GetChildren() do
+				if item:IsA("Tool") and item:GetAttribute("WeaponId") == id then
+					return item
+				end
+			end
+		end
+	end
+	return nil
+end
+
+local function hasAmmo(s: Session, id: string): boolean
+	local left = s.ammo[id]
+	return left == nil or left > 0
+end
+
+-- Best owned weapon that still has ammo (fists always qualify).
+local function bestArmed(player: Player, s: Session): string
+	local d = data(player)
+	for i = #Config.Weapons, 1, -1 do
+		local id = Config.Weapons[i].id
+		if d and d.weapons[id] and hasAmmo(s, id) then
+			return id
+		end
+	end
+	return "Fists"
+end
+
+local function equipWeapon(player: Player, id: string)
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	local tool = findTool(player, id)
+	if humanoid and tool then
+		humanoid:EquipTool(tool)
+	end
+end
+
+local function maxAmmo(player: Player, def): number?
+	local d = data(player)
+	local base = Config.weaponAmmo(def, if d then d.ammoLevels[def.id] or 0 else 0)
+	return base and math.floor(base * ammoMultiplier(player))
+end
+
+-- Fill each owned weapon's ammo (for a new shift, or an Ammo Refill).
+local function refillAmmo(player: Player, s: Session)
+	local d = data(player)
+	table.clear(s.ammo)
+	if not d then
+		return
+	end
+	for _, def in Config.Weapons do
+		if d.weapons[def.id] and def.ammo then
+			s.ammo[def.id] = maxAmmo(player, def) :: number
+		end
+	end
+end
+
+-- Put every owned weapon that still has ammo in the hotbar, holding the
+-- preferred one (or the best one left).
+local function giveLoadout(player: Player, s: Session)
+	local d = data(player)
+	local backpack = player:FindFirstChildOfClass("Backpack")
+	if not d or not backpack then
+		return
+	end
+	removeWeaponTools(player)
+	for _, def in Config.Weapons do
+		if d.weapons[def.id] and hasAmmo(s, def.id) then
+			local tool = Weapons.buildTool(def.id)
+			if def.ammo then
+				tool:SetAttribute("Ammo", s.ammo[def.id])
+				tool:SetAttribute("MaxAmmo", maxAmmo(player, def))
+			end
+			tool.Parent = backpack
+		end
+	end
+	equipWeapon(player, if hasAmmo(s, d.weapon) then d.weapon else bestArmed(player, s))
+end
+
+-- Ammo Refill product: top every weapon back up mid-shift.
+Monetization.setAmmoRefill(function(player: Player): boolean
+	local s = sessions[player]
+	if not s or (s.phase ~= "shift" and s.phase ~= "closing") then
+		return false
+	end
+	refillAmmo(player, s)
+	giveLoadout(player, s)
+	notify(player, "Ammo refilled!", "good")
+	return true
+end)
 
 -- ===== Factory =====
 local function sendDownConveyor(factory: World.Factory, species: number)
@@ -670,7 +750,8 @@ local function endShift(player: Player, s: Session)
 	-- whatever made it into the hopper gets sold.
 	setPhase(player, s, "ascending", CINE.ASCEND)
 	setWalkSpeed(player, 0)
-	takeWeapon(player)
+	removeWeaponTools(player)
+	factory.endShiftPrompt.Enabled = false
 	clearMonsters(s)
 	s.shiftLost += #s.carried
 	table.clear(s.carried)
@@ -764,7 +845,10 @@ local function runShift(player: Player, s: Session)
 	setPhase(player, s, "shift", shiftSeconds(player))
 	local shiftEnds = s.phaseEndsAt
 	setWalkSpeed(player, equip(player, "Boots"))
-	giveWeapon(player)
+	refillAmmo(player, s)
+	giveLoadout(player, s)
+	s.endEarly = false
+	factory.endShiftPrompt.Enabled = true
 	notify(player, "Shift started! Knock monsters out, vacuum them up, unload before closing.", "info")
 
 	local nextSpawn = 0
@@ -779,7 +863,7 @@ local function runShift(player: Player, s: Session)
 		local clock = os.clock()
 		local dt = clock - last
 		last = clock
-		if t >= shiftEnds then
+		if t >= shiftEnds or s.endEarly then
 			break
 		end
 		if s.phase == "shift" and t >= shiftEnds - Config.CLOSING_WARNING_SECONDS then
@@ -874,6 +958,8 @@ local function onPlayerAdded(player: Player)
 		lastRequest = 0,
 		lastFullWarn = 0,
 		lastAttack = 0,
+		ammo = {},
+		endEarly = false,
 		dirty = true,
 		leaderCash = cash,
 	}
@@ -889,7 +975,7 @@ local function onPlayerAdded(player: Player)
 			if (s.phase == "shift" or s.phase == "closing") and s.factory then
 				character:PivotTo(s.factory.elevatorSpawn)
 				humanoid.WalkSpeed = equip(player, "Boots")
-				giveWeapon(player)
+				giveLoadout(player, s)
 			elseif s.phase == "lobby" then
 				character:PivotTo(lobby.spawnCFrame)
 			end
@@ -1037,12 +1123,33 @@ AttackEvent.OnServerEvent:Connect(function(player, aim)
 	if typeof(aim) ~= "Vector3" or aim ~= aim or aim.Magnitude > 1e6 then
 		return
 	end
-	local def = Weapons.def(d.weapon)
+	-- Attack with whatever is in hand (bare hands = fists).
+	local held = player.Character and player.Character:FindFirstChildOfClass("Tool")
+	local heldId = held and held:GetAttribute("WeaponId")
+	local id = if type(heldId) == "string" and d.weapons[heldId] then heldId else "Fists"
+	local def = Weapons.def(id)
 	local t = os.clock()
-	if t - s.lastAttack < def.cooldown * 0.85 then
+	if t - s.lastAttack < def.cooldown * 0.85 or not hasAmmo(s, id) then
 		return
 	end
 	s.lastAttack = t
+	if def.ammo then
+		s.ammo[id] -= 1
+		if held then
+			held:SetAttribute("Ammo", s.ammo[id])
+		end
+		if s.ammo[id] <= 0 then
+			-- Out of ammo: drop it and switch to the best weapon left.
+			task.delay(def.cooldown, function()
+				if held then
+					held:Destroy()
+				end
+				local nextId = bestArmed(player, s)
+				equipWeapon(player, nextId)
+				notify(player, ("%s is out of ammo! Switched to %s."):format(def.name, Weapons.def(nextId).name), "warn")
+			end)
+		end
+	end
 	local root = rootPart(player)
 	local factory = s.factory
 	if not root or not factory then
@@ -1058,7 +1165,7 @@ AttackEvent.OnServerEvent:Connect(function(player, aim)
 		end
 	end
 	local ignore = { player.Character :: Instance, factory.monsterFolder, factory.unloadPad }
-	local hits, impact = Weapons.resolve(def.id, origin, aim, targets, ignore)
+	local hits, impact = Weapons.resolve(id, origin, aim, targets, ignore)
 	if def.kind == "explosive" then
 		local boom = Instance.new("Explosion")
 		boom.Position = impact
@@ -1109,10 +1216,47 @@ EquipWeaponEvent.OnServerEvent:Connect(function(player, id)
 	end
 	d.weapon = id
 	PlayerData.changed(player)
-	if s.phase == "shift" or s.phase == "closing" then
-		giveWeapon(player)
+	if (s.phase == "shift" or s.phase == "closing") and hasAmmo(s, id) then
+		equipWeapon(player, id)
 	end
 end)
+
+-- Ammo upgrades: more ammo per shift for one weapon.
+UpgradeAmmoEvent.OnServerEvent:Connect(function(player, id)
+	if rateLimited(player) or type(id) ~= "string" then
+		return
+	end
+	local d = data(player)
+	local index = Config.WeaponIndex[id]
+	if not d or not index or not d.weapons[id] then
+		return
+	end
+	local def = Config.Weapons[index]
+	local level = d.ammoLevels[id] or 0
+	local cost = Config.ammoUpgradeCost(def, level)
+	if not cost then
+		notify(player, "Ammo already maxed!", "warn")
+		return
+	end
+	if not PlayerData.trySpend(player, cost) then
+		notify(player, "Not enough cash", "warn")
+		return
+	end
+	d.ammoLevels[id] = level + 1
+	PlayerData.changed(player)
+	notify(player, ("%s ammo upgraded to %d per shift"):format(def.name, Config.weaponAmmo(def, level + 1)), "good")
+end)
+
+-- End Shift Early buttons, one per factory.
+for i, factory in factories do
+	factory.endShiftPrompt.Triggered:Connect(function(player)
+		local s = sessions[player]
+		if s and factoryOwner[i] == player and (s.phase == "shift" or s.phase == "closing") then
+			s.endEarly = true
+		end
+	end)
+end
+
 
 PrestigeEvent.OnServerEvent:Connect(function(player)
 	if rateLimited(player) then
@@ -1136,6 +1280,7 @@ PrestigeEvent.OnServerEvent:Connect(function(player)
 	end
 	d.weapons = { Fists = true }
 	d.weapon = "Fists"
+	d.ammoLevels = {}
 	if d.starterClaimed then
 		for _, id in Config.STARTER_PACK.weapons do
 			d.weapons[id] = true
