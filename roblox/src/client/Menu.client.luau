@@ -101,6 +101,30 @@ local goButton = button({
 	Text = "GO TO FACTORY  ▼",
 	Parent = menu,
 })
+-- Starter Pack offer, shown until bought.
+local starter = make("Frame", {
+	Size = UDim2.new(0, 300, 0, 74),
+	Position = UDim2.new(0.5, 200, 1, -110),
+	BackgroundColor3 = Color3.fromRGB(120, 70, 20),
+	Parent = menu,
+}, { corner(12), make("UIStroke", { Color = GOLD, Thickness = 2 }) })
+label({ Size = UDim2.new(0.6, -6, 0.5, 0), Position = UDim2.new(0, 10, 0, 4), Text = "STARTER PACK", TextColor3 = GOLD, TextXAlignment = Enum.TextXAlignment.Left, Parent = starter })
+label({ Size = UDim2.new(0.6, -6, 0.38, 0), Position = UDim2.new(0, 10, 0.55, 0), Text = "Bat, Knife, $2.5K, Research", TextColor3 = WHITE, TextXAlignment = Enum.TextXAlignment.Left, Parent = starter })
+local starterPass = Config.GamePasses.StarterPack
+local starterButton = button({
+	Size = UDim2.new(0.38, -6, 0.7, 0),
+	Position = UDim2.new(0.62, 0, 0.15, 0),
+	BackgroundColor3 = GOLD,
+	TextColor3 = BG,
+	Text = if starterPass.id == 0 then "Soon" else "R$ " .. starterPass.price,
+	Parent = starter,
+})
+starterButton.MouseButton1Click:Connect(function()
+	if starterPass.id ~= 0 then
+		MarketplaceService:PromptGamePassPurchase(player, starterPass.id)
+	end
+end)
+
 local shiftInfo = label({ Size = UDim2.new(0, 500, 0, 24), Position = UDim2.new(0.5, -250, 1, -32), Text = "", TextColor3 = Color3.fromRGB(200, 190, 230), Parent = menu })
 
 local tabButtons = {}
@@ -732,6 +756,7 @@ local function render()
 		end
 	end
 
+	starter.Visible = not state.passes.StarterPack
 	for key, b in passButtons do
 		if state.passes[key] then
 			b.Text = "Owned"

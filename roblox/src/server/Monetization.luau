@@ -15,6 +15,19 @@ local incomePerShift: (Player) -> number = function()
 	return 0
 end
 
+local passCallbacks: { (Player, string) -> () } = {}
+
+-- Called whenever we learn a player owns a pass (on join or right after buying).
+function Monetization.onPassOwned(callback: (Player, string) -> ())
+	table.insert(passCallbacks, callback)
+end
+
+local function passOwned(player: Player, passKey: string)
+	for _, cb in passCallbacks do
+		task.spawn(cb, player, passKey)
+	end
+end
+
 local passKeyById: { [number]: string } = {}
 for passKey, pass in Config.GamePasses do
 	if pass.id ~= 0 then
@@ -53,6 +66,7 @@ function Monetization.loadPasses(player: Player)
 				if ok and has then
 					t[passKey] = true
 					PlayerData.changed(player)
+					passOwned(player, passKey)
 				end
 			end)
 		end
@@ -64,6 +78,7 @@ MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player, passI
 	if purchased and passKey and owned[player] then
 		owned[player][passKey] = true
 		PlayerData.changed(player)
+		passOwned(player, passKey)
 	end
 end)
 

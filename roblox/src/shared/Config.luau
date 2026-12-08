@@ -158,11 +158,20 @@ Config.RESEARCH_PER_RARE = 1 -- extra per monster at or above RARE_ANNOUNCE_INDE
 -- Create these on the Creator Dashboard, then paste the numeric ids here.
 -- An id of 0 means "not set up yet": the shop shows it as Coming soon.
 Config.GamePasses = {
+	StarterPack = { id = 0, name = "Starter Pack", desc = "Bat + Knife, $2,500, 3 Research and 2 Frenzy shifts. One time only!", price = 99 },
 	DoubleCash = { id = 0, name = "2x Cash", desc = "Every monster sells for double, forever", price = 199 },
 	AutoVacuum = { id = 0, name = "Hopper Drone", desc = "Every 5s a drone flies your tank to the hopper", price = 299 },
 	MegaTank = { id = 0, name = "Mega Tank", desc = "Carry twice as many monsters", price = 99 },
 	LuckyCharm = { id = 0, name = "Lucky Charm", desc = "+100% luck on every spawn", price = 249 },
 	LongShifts = { id = 0, name = "Double Overtime", desc = "+60s on every shift", price = 149 },
+}
+
+-- What the Starter Pack pass gives, once, the first time we see you own it.
+Config.STARTER_PACK = {
+	weapons = { "Bat", "Knife" },
+	cash = 2500,
+	research = 3,
+	frenzyShifts = 2,
 }
 
 -- Developer products (can be bought again and again).

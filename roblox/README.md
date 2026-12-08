@@ -51,6 +51,7 @@ Catching a Golden Gobbet or Void Wisp is announced to the whole server.
 
 | Pass | What it does | Suggested price |
 |---|---|---|
+| Starter Pack | One time: Bat + Knife, $2,500, 3 Research, 2 Frenzy shifts (offered on the main menu) | R$99 |
 | 2x Cash | Every monster sells for double | R$199 |
 | Hopper Drone | Every 5s your tank is flown to the hopper | R$299 |
 | Mega Tank | Carry twice as many monsters | R$99 |
@@ -110,6 +111,6 @@ Then:
 ## Turning on Robux items
 
 1. Publish the place (File > Publish to Roblox).
-2. On the Creator Dashboard, open the experience > Monetization, and create the 5 passes and 4 products above.
+2. On the Creator Dashboard, open the experience > Monetization, and create the 6 passes and 4 products above.
 3. Paste each numeric id into `Config.GamePasses` / `Config.Products` in `Config.luau`. Items with id 0 show as "Coming soon".
 4. Test purchases in Studio are free and do not charge Robux.

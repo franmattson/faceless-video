@@ -922,6 +922,28 @@ Players.PlayerRemoving:Connect(function(player)
 	releaseFactory(player)
 end)
 
+-- ===== Starter Pack: granted once per account =====
+Monetization.onPassOwned(function(player: Player, passKey: string)
+	if passKey ~= "StarterPack" then
+		return
+	end
+	local d = data(player)
+	if not d or d.starterClaimed then
+		return
+	end
+	local pack = Config.STARTER_PACK
+	d.starterClaimed = true
+	for _, id in pack.weapons do
+		d.weapons[id] = true
+	end
+	d.weapon = pack.weapons[#pack.weapons]
+	d.research += pack.research
+	d.frenzyShifts += pack.frenzyShifts
+	PlayerData.addCash(player, pack.cash)
+	PlayerData.save(player)
+	notify(player, "Starter Pack unlocked! Enjoy your new gear.", "rare")
+end)
+
 -- ===== Requests from clients =====
 local function rateLimited(player: Player): boolean
 	local s = sessions[player]
