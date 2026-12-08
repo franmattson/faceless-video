@@ -6,7 +6,13 @@ local Players = game:GetService("Players")
 
 local Config = require(game.ReplicatedStorage.Shared.Config)
 
-local store = DataStoreService:GetDataStore(Config.DATASTORE_NAME)
+-- GetDataStore throws in a place that was never published. Play on without
+-- saving then, instead of crashing before the map is built.
+local storeOk, storeOrErr = pcall(DataStoreService.GetDataStore, DataStoreService, Config.DATASTORE_NAME)
+local store: DataStore? = if storeOk then storeOrErr else nil
+if not store then
+	warn("[PlayerData] saving is off (publish the place and enable Studio API access):", storeOrErr)
+end
 
 local PlayerData = {}
 
@@ -78,9 +84,14 @@ local function retry<T>(fn: () -> T, attempts: number): (boolean, T | string)
 end
 
 function PlayerData.load(player: Player): Data?
-	local ok, result = retry(function()
-		return store:GetAsync(key(player))
-	end, 4)
+	local ok, result
+	if store then
+		ok, result = retry(function()
+			return store:GetAsync(key(player))
+		end, 4)
+	else
+		ok, result = false, "no datastore"
+	end
 	if not ok then
 		-- Never overwrite a real save with defaults: play on, but do not save.
 		warn("[PlayerData] load failed for", player.Name, result)
@@ -100,7 +111,7 @@ end
 
 function PlayerData.save(player: Player): boolean
 	local data = sessions[player]
-	if not data or loadFailed[player] then
+	if not data or loadFailed[player] or not store then
 		return false
 	end
 	-- Keep only the most recent receipts so the save never grows without bound.
@@ -116,7 +127,7 @@ function PlayerData.save(player: Player): boolean
 		receiptOrder = data.receiptOrder,
 	}
 	local ok, err = retry(function()
-		return store:UpdateAsync(key(player), function()
+		return (store :: DataStore):UpdateAsync(key(player), function()
 			return payload
 		end)
 	end, 3)
