@@ -34,6 +34,7 @@ local CatchEvent = remote("Catch")
 local BuyWeaponEvent = remote("BuyWeapon")
 local EquipWeaponEvent = remote("EquipWeapon")
 local PrestigeEvent = remote("Prestige")
+local DevCashEvent = remote("DevCash")
 remotes.Parent = ReplicatedStorage
 
 local lobby, factories = World.build()
@@ -1165,4 +1166,15 @@ PrestigeEvent.OnServerEvent:Connect(function(player)
 	local floor = Config.Floors[s.floor]
 	notify(nil, ("%s reached Prestige %d!"):format(player.DisplayName, d.prestige), "rare")
 	notify(player, ("Floor B%d unlocked: %s"):format(s.floor, floor.name), "good")
+end)
+
+-- Testing helper: only works inside Roblox Studio, never in the live game.
+DevCashEvent.OnServerEvent:Connect(function(player)
+	if game:GetService("RunService"):IsStudio() and PlayerData.get(player) then
+		PlayerData.addCash(player, 1000000)
+		local d = data(player)
+		if d then
+			d.research += 10
+		end
+	end
 end)

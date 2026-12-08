@@ -142,6 +142,14 @@ floorNext.MouseButton1Click:Connect(function()
 	renderFloor()
 end)
 
+-- Studio-only test button for trying prestige and weapons quickly.
+if RunService:IsStudio() then
+	local dev = button({ Size = UDim2.new(0, 150, 0, 36), Position = UDim2.new(0, 16, 1, -52), BackgroundColor3 = Color3.fromRGB(200, 60, 60), Text = "TEST: +$1M", Parent = menu })
+	dev.MouseButton1Click:Connect(function()
+		Remotes.DevCash:FireServer()
+	end)
+end
+
 local shiftInfo = label({ Size = UDim2.new(0, 500, 0, 24), Position = UDim2.new(0.5, -250, 1, -32), Text = "", TextColor3 = Color3.fromRGB(200, 190, 230), Parent = menu })
 
 local tabButtons = {}
