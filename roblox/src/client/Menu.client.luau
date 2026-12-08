@@ -150,6 +150,10 @@ if RunService:IsStudio() then
 	dev.MouseButton1Click:Connect(function()
 		Remotes.DevCash:FireServer()
 	end)
+	local devPasses = button({ Size = UDim2.new(0, 190, 0, 36), Position = UDim2.new(0, 176, 1, -52), BackgroundColor3 = Color3.fromRGB(200, 60, 60), Text = "TEST: all passes", Parent = menu })
+	devPasses.MouseButton1Click:Connect(function()
+		Remotes.DevPasses:FireServer()
+	end)
 end
 
 local shiftInfo = label({ Size = UDim2.new(0, 500, 0, 24), Position = UDim2.new(0.5, -250, 1, -32), Text = "", TextColor3 = Color3.fromRGB(200, 190, 230), Parent = menu })

@@ -37,6 +37,7 @@ local EquipWeaponEvent = remote("EquipWeapon")
 local PrestigeEvent = remote("Prestige")
 local UpgradeAmmoEvent = remote("UpgradeAmmo")
 local DevCashEvent = remote("DevCash")
+local DevPassesEvent = remote("DevPasses")
 remotes.Parent = ReplicatedStorage
 
 local lobby, factories = World.build()
@@ -81,6 +82,7 @@ type Session = {
 	lastAttack: number,
 	ammo: { [string]: number }, -- ammo left this shift per weapon
 	endEarly: boolean,
+	roomba: { part: BasePart, label: TextLabel, carrying: { number } }?,
 	dirty: boolean,
 	leaderCash: NumberValue,
 }
@@ -549,6 +551,168 @@ local function catchNearby(player: Player, s: Session)
 	end
 end
 
+-- ===== Goo Roomba (Robux pass) =====
+-- A little robot that scoops up knocked-out monsters and drives them to the hopper.
+local ROOMBA_SPEED = 15
+local ROOMBA_CAPACITY = 3
+
+local function buildRoomba(at: Vector3): (BasePart, TextLabel)
+	local function piece(props: { [string]: any }): Part
+		local p = Instance.new("Part")
+		p.Anchored = true
+		p.CanCollide = false
+		p.CanQuery = false
+		p.CanTouch = false
+		p.TopSurface = Enum.SurfaceType.Smooth
+		p.BottomSurface = Enum.SurfaceType.Smooth
+		for k, v in props do
+			(p :: any)[k] = v
+		end
+		return p
+	end
+	local base = CFrame.new(at)
+	local body = piece({
+		Name = "Roomba",
+		Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(1, 4, 4),
+		CFrame = base * CFrame.Angles(0, 0, math.rad(90)),
+		Color = Color3.fromRGB(45, 47, 55),
+		Material = Enum.Material.Metal,
+	})
+	local function child(props: { [string]: any }, offset: CFrame)
+		local p = piece(props)
+		p.CFrame = base * offset
+		p.Parent = body
+	end
+	-- Glowing goo dome on top, two eyes, a bumper and spinning-brush look.
+	child({ Shape = Enum.PartType.Ball, Size = Vector3.one * 2.2, Color = Color3.fromRGB(90, 255, 120), Material = Enum.Material.Neon, Transparency = 0.25 }, CFrame.new(0, 0.6, 0.2))
+	for _, x in { -0.55, 0.55 } do
+		child({ Shape = Enum.PartType.Ball, Size = Vector3.one * 0.6, Color = Color3.new(1, 1, 1) }, CFrame.new(x, 0.75, -1.45))
+		child({ Shape = Enum.PartType.Ball, Size = Vector3.one * 0.3, Color = Color3.fromRGB(20, 20, 24) }, CFrame.new(x, 0.75, -1.7))
+	end
+	child({ Size = Vector3.new(3.2, 0.4, 0.3), Color = Color3.fromRGB(240, 190, 40) }, CFrame.new(0, -0.1, -1.85))
+	for _, x in { -1.3, 1.3 } do
+		child({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.1, 1, 1), Color = Color3.fromRGB(200, 60, 60) }, CFrame.new(x, -0.45, -1.3) * CFrame.Angles(0, 0, math.rad(90)))
+	end
+	local light = Instance.new("PointLight")
+	light.Color = Color3.fromRGB(90, 255, 120)
+	light.Range = 10
+	light.Parent = body
+	local gui = Instance.new("BillboardGui")
+	gui.Size = UDim2.fromOffset(120, 26)
+	gui.StudsOffset = Vector3.new(0, 2.4, 0)
+	gui.MaxDistance = 80
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = 1
+	label.Font = Enum.Font.FredokaOne
+	label.TextScaled = true
+	label.TextColor3 = Color3.fromRGB(150, 255, 160)
+	label.TextStrokeTransparency = 0.3
+	label.Text = "ROOMBA 0/" .. ROOMBA_CAPACITY
+	label.Parent = gui
+	gui.Parent = body
+	return body, label
+end
+
+local function moveRoombaPart(body: BasePart, to: Vector3, facing: Vector3)
+	local old = body.CFrame
+	local flatFacing = Vector3.new(facing.X, 0, facing.Z)
+	local look = if flatFacing.Magnitude > 0.01 then CFrame.lookAt(to, to + flatFacing) else CFrame.new(to) * (old - old.Position)
+	-- The body cylinder is rotated 90 degrees; keep that in its own frame.
+	local newCF = look * CFrame.Angles(0, 0, math.rad(90))
+	for _, c in body:GetChildren() do
+		if c:IsA("BasePart") then
+			c.CFrame = newCF * old:ToObjectSpace(c.CFrame)
+		end
+	end
+	body.CFrame = newCF
+end
+
+local function spawnRoomba(player: Player, s: Session)
+	local factory = s.factory
+	if not factory or not Monetization.hasPass(player, "GooRoomba") then
+		return
+	end
+	local start = (factory.elevatorSpawn * CFrame.new(4, 0, -6)).Position
+	local at = Vector3.new(start.X, factory.origin.Y + 0.6, start.Z)
+	local body, label = buildRoomba(at)
+	body.Parent = factory.model
+	s.roomba = { part = body, label = label, carrying = {} }
+end
+
+local function removeRoomba(s: Session)
+	if s.roomba then
+		s.roomba.part:Destroy()
+		s.roomba = nil
+	end
+end
+
+local function updateRoomba(player: Player, s: Session, dt: number)
+	local r = s.roomba
+	local factory = s.factory
+	if not r or not factory then
+		return
+	end
+	local pos = r.part.Position
+	local flat = Vector3.new(pos.X, 0, pos.Z)
+
+	-- Pick a target: the hopper when full (or nothing left to grab), else the nearest knocked-out monster.
+	local nearest, nearestDist = nil, math.huge
+	for i, m in s.monsters do
+		if m.ko then
+			local mp = m.part.Position
+			local d = (Vector3.new(mp.X, 0, mp.Z) - flat).Magnitude
+			if d < nearestDist then
+				nearest, nearestDist = i, d
+			end
+		end
+	end
+	local target: Vector3
+	local goingHome = #r.carrying >= ROOMBA_CAPACITY or (#r.carrying > 0 and not nearest)
+	if goingHome then
+		local pad = factory.unloadPad.Position
+		target = Vector3.new(pad.X, 0, pad.Z)
+		if (target - flat).Magnitude < 4 then
+			for _, species in r.carrying do
+				table.insert(s.queue, species)
+			end
+			table.clear(r.carrying)
+			markDirty(player)
+		end
+	elseif nearest then
+		local m = s.monsters[nearest]
+		local mp = m.part.Position
+		target = Vector3.new(mp.X, 0, mp.Z)
+		if nearestDist < 2.8 then
+			table.remove(s.monsters, nearest)
+			m.part:Destroy()
+			table.insert(r.carrying, m.species)
+			s.shiftCaught += 1
+			if s.shiftBest == 0 or Config.Gloops[m.species].tier > Config.Gloops[s.shiftBest].tier then
+				s.shiftBest = m.species
+			end
+			recordCatch(player, m.species)
+			if Config.Gloops[m.species].tier >= Config.RARE_ANNOUNCE_TIER then
+				notify(nil, player.DisplayName .. "'s Roomba caught a " .. Config.Gloops[m.species].name .. "!", "rare")
+			end
+			markDirty(player)
+		end
+	else
+		-- Nothing to do: idle near the hopper.
+		local pad = factory.unloadPad.Position
+		target = Vector3.new(pad.X + 6, 0, pad.Z + 4)
+	end
+	r.label.Text = ("ROOMBA %d/%d"):format(#r.carrying, ROOMBA_CAPACITY)
+
+	local toTarget = target - flat
+	if toTarget.Magnitude > 0.5 then
+		local step = toTarget.Unit * math.min(ROOMBA_SPEED * dt, toTarget.Magnitude)
+		local nextFlat = flat + step
+		moveRoombaPart(r.part, Vector3.new(nextFlat.X, factory.origin.Y + 0.6, nextFlat.Z), step)
+	end
+end
+
 -- ===== Combat =====
 local function damageMonster(player: Player, s: Session, m: Monster, amount: number)
 	if m.ko then
@@ -752,6 +916,13 @@ local function endShift(player: Player, s: Session)
 	setWalkSpeed(player, 0)
 	removeWeaponTools(player)
 	factory.endShiftPrompt.Enabled = false
+	if s.roomba then
+		-- Whatever the Roomba is holding still makes it to the hopper.
+		for _, species in s.roomba.carrying do
+			table.insert(s.queue, species)
+		end
+		removeRoomba(s)
+	end
 	clearMonsters(s)
 	s.shiftLost += #s.carried
 	table.clear(s.carried)
@@ -849,6 +1020,7 @@ local function runShift(player: Player, s: Session)
 	giveLoadout(player, s)
 	s.endEarly = false
 	factory.endShiftPrompt.Enabled = true
+	spawnRoomba(player, s)
 	notify(player, "Shift started! Knock monsters out, vacuum them up, unload before closing.", "info")
 
 	local nextSpawn = 0
@@ -878,6 +1050,7 @@ local function runShift(player: Player, s: Session)
 		end
 		moveMonsters(player, s, dt)
 		catchNearby(player, s)
+		updateRoomba(player, s, dt)
 
 		if #s.carried > 0 then
 			local root = rootPart(player)
@@ -1004,6 +1177,7 @@ Players.PlayerRemoving:Connect(function(player)
 	local s = sessions[player]
 	if s then
 		clearMonsters(s)
+		removeRoomba(s)
 	end
 	sessions[player] = nil
 	releaseFactory(player)
@@ -1304,4 +1478,8 @@ DevCashEvent.OnServerEvent:Connect(function(player)
 			d.research += 10
 		end
 	end
+end)
+
+DevPassesEvent.OnServerEvent:Connect(function(player)
+	Monetization.devGrantAllPasses(player)
 end)

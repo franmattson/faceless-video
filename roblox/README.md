@@ -79,6 +79,7 @@ Catching a Golden Gobbet or Void Wisp is announced to the whole server.
 | Lucky Charm | +100% luck | R$249 |
 | Double Overtime | +60s on every shift | R$149 |
 | Bottomless Mags | +50% ammo on every weapon | R$249 |
+| Goo Roomba | A robot that scoops up knocked-out monsters (3 at a time) and drives them to the hopper | R$399 |
 
 **Developer products** (buy again and again):
 
@@ -134,6 +135,10 @@ Then:
 ## Turning on Robux items
 
 1. Publish the place (File > Publish to Roblox).
-2. On the Creator Dashboard, open the experience > Monetization, and create the 7 passes and 5 products above.
+2. On the Creator Dashboard, open the experience > Monetization, and create the 8 passes and 5 products above.
 3. Paste each numeric id into `Config.GamePasses` / `Config.Products` in `Config.luau`. Items with id 0 show as "Coming soon".
 4. Test purchases in Studio are free and do not charge Robux.
+
+Testing shortcuts (red buttons, Studio only, never in the live game): **TEST: +$1M** gives cash and Research, **TEST: all passes** acts as if you own every game pass (including the Starter Pack and Goo Roomba).
+
+All prices above are placeholders to review before launch.

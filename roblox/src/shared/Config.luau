@@ -221,6 +221,7 @@ Config.GamePasses = {
 	MegaTank = { id = 0, name = "Mega Tank", desc = "Carry twice as many monsters", price = 99 },
 	LuckyCharm = { id = 0, name = "Lucky Charm", desc = "+100% luck on every spawn", price = 249 },
 	LongShifts = { id = 0, name = "Double Overtime", desc = "+60s on every shift", price = 149 },
+	GooRoomba = { id = 0, name = "Goo Roomba", desc = "A robot buddy that scoops up knocked-out monsters and drives them to the hopper", price = 399 },
 	BottomlessMags = { id = 0, name = "Bottomless Mags", desc = "+50% ammo on every weapon, forever", price = 249 },
 }
 
