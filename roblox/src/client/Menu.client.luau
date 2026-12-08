@@ -8,6 +8,7 @@ local TweenService = game:GetService("TweenService")
 local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local MonsterModels = require(ReplicatedStorage.Shared.MonsterModels)
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 
 local player = Players.LocalPlayer
@@ -133,13 +134,14 @@ local floorPrev = button({ Size = UDim2.new(0, 40, 1, 0), BackgroundColor3 = CAR
 local floorNext = button({ Size = UDim2.new(0, 40, 1, 0), Position = UDim2.new(1, -40, 0, 0), BackgroundColor3 = CARD, Text = ">", Parent = floorPicker })
 local floorLabel = label({ Size = UDim2.new(1, -90, 1, 0), Position = UDim2.new(0, 45, 0, 0), Text = "B1  Bottling Floor", Parent = floorPicker })
 local renderFloor: () -> () = function() end
+local rerender: () -> () = function() end
 floorPrev.MouseButton1Click:Connect(function()
 	selectedFloor = math.max(1, selectedFloor - 1)
-	renderFloor()
+	rerender()
 end)
 floorNext.MouseButton1Click:Connect(function()
 	selectedFloor = math.min(if state then state.maxFloor else 1, selectedFloor + 1)
-	renderFloor()
+	rerender()
 end)
 
 -- Studio-only test button for trying prestige and weapons quickly.
@@ -280,28 +282,52 @@ end
 -- ----- Goo-dex tab -----
 local dexPage = addTab("GOO-DEX", false)
 local dexHeader = label({ Size = UDim2.new(1, 0, 0, 26), Text = "", TextColor3 = BLUE, Parent = dexPage })
-local dexGrid = make("Frame", { Size = UDim2.new(1, 0, 1, -34), Position = UDim2.new(0, 0, 0, 34), BackgroundTransparency = 1, Parent = dexPage }, {
-	make("UIGridLayout", { CellSize = UDim2.new(1 / 3, -8, 0.5, -8), CellPadding = UDim2.fromOffset(8, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
+local dexGrid = make("ScrollingFrame", {
+	Size = UDim2.new(1, 0, 1, -34),
+	Position = UDim2.new(0, 0, 0, 34),
+	BackgroundTransparency = 1,
+	ScrollBarThickness = 6,
+	AutomaticCanvasSize = Enum.AutomaticSize.Y,
+	CanvasSize = UDim2.new(),
+	Parent = dexPage,
+}, {
+	make("UIGridLayout", { CellSize = UDim2.new(0.25, -8, 0, 190), CellPadding = UDim2.fromOffset(8, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
 })
+
+local function foundOn(g): string
+	return if g.floor then ("Found on: Floor B%d only"):format(g.floor) else "Found on: every floor"
+end
+
 local dexCards = {}
 for i, g in Config.Gloops do
 	local tier = Config.Tiers[g.tier]
-	local card = make("Frame", { BackgroundColor3 = CARD, LayoutOrder = i, Parent = dexGrid }, { corner(12) })
-	local stroke = make("UIStroke", { Color = tier.color, Thickness = 2, Parent = card })
-	local blob = make("Frame", {
-		Size = UDim2.new(0, 56, 0, 56),
-		Position = UDim2.new(0.5, -28, 0, 10),
-		BackgroundColor3 = g.color,
+	local card = make("Frame", { BackgroundColor3 = CARD, LayoutOrder = (g.floor or 0) * 10 + g.tier, Parent = dexGrid }, { corner(12) })
+	make("UIStroke", { Color = tier.color, Thickness = 2, Parent = card })
+	-- 3D preview of the monster itself.
+	local view = make("ViewportFrame", {
+		Size = UDim2.new(1, -16, 0, 92),
+		Position = UDim2.new(0, 8, 0, 6),
+		BackgroundTransparency = 1,
+		Ambient = Color3.fromRGB(170, 170, 170),
+		LightColor = Color3.new(1, 1, 1),
+		LightDirection = Vector3.new(-1, -1, -1),
 		Parent = card,
-	}, { make("UICorner", { CornerRadius = UDim.new(0.5, 0) }) })
-	local q = label({ Size = UDim2.fromScale(1, 1), Text = "?", Parent = blob })
-	local name = label({ Size = UDim2.new(1, -10, 0, 24), Position = UDim2.new(0, 5, 0, 70), Text = "???", Parent = card })
-	label({ Size = UDim2.new(1, -10, 0, 18), Position = UDim2.new(0, 5, 0, 94), Text = tier.name, TextColor3 = tier.color, Parent = card })
-	local info = label({ Size = UDim2.new(1, -10, 0, 18), Position = UDim2.new(0, 5, 0, 114), Text = "", TextColor3 = Color3.fromRGB(200, 190, 230), Parent = card })
-	dexCards[g.id] = { blob = blob, q = q, name = name, info = info, stroke = stroke, gloop = g }
+	})
+	local model = MonsterModels.build(g, CFrame.new(0, 0, 0) * CFrame.Angles(0, math.rad(200), 0))
+	model.Parent = view
+	local vcam = Instance.new("Camera")
+	vcam.FieldOfView = 40
+	vcam.CFrame = CFrame.lookAt(Vector3.new(0, g.size * 0.35, -g.size * 2.4), Vector3.zero)
+	vcam.Parent = view
+	view.CurrentCamera = vcam
+	local name = label({ Size = UDim2.new(1, -10, 0, 22), Position = UDim2.new(0, 5, 0, 100), Text = "???", Parent = card })
+	label({ Size = UDim2.new(1, -10, 0, 16), Position = UDim2.new(0, 5, 0, 123), Text = tier.name, TextColor3 = tier.color, Parent = card })
+	local found = label({ Size = UDim2.new(1, -10, 0, 16), Position = UDim2.new(0, 5, 0, 141), Text = foundOn(g), TextColor3 = if g.floor then Config.Floors[g.floor].light else Color3.fromRGB(200, 190, 230), Parent = card })
+	local info = label({ Size = UDim2.new(1, -10, 0, 16), Position = UDim2.new(0, 5, 0, 160), Text = "", TextColor3 = Color3.fromRGB(200, 190, 230), Parent = card })
+	local _ = i
+	dexCards[g.id] = { view = view, name = name, info = info, found = found, gloop = g }
 end
 
--- ----- Shop tab (Robux) -----
 -- ----- Prestige tab -----
 local prestigePage = addTab("PRESTIGE", false)
 local prestigeTitle = label({ Size = UDim2.new(1, 0, 0, 40), Position = UDim2.new(0, 0, 0, 6), Text = "", TextColor3 = GOLD, Parent = prestigePage })
@@ -561,6 +587,16 @@ local function floorCounter(token: number, floors: { string }, step: number)
 	end
 end
 
+-- Each floor tints the lighting on this client only.
+local Lighting = game:GetService("Lighting")
+local LOBBY_AMBIENT, LOBBY_FOG = Lighting.Ambient, Lighting.FogColor
+local function applyFloorLighting(floor: number?)
+	local theme = floor and Config.Floors[floor]
+	Lighting.Ambient = if theme then theme.ambient else LOBBY_AMBIENT
+	Lighting.FogColor = if theme then theme.fog else LOBBY_FOG
+	Lighting.FogEnd = if theme then 220 else 400
+end
+
 local function myFactoryAnchor(): CFrame?
 	local index = player:GetAttribute("FactoryIndex")
 	local factory = index and gooWorld:FindFirstChild("Factory" .. index)
@@ -624,6 +660,7 @@ local function playDescend()
 	if anchor then
 		cut(elevatorShot(anchor))
 	end
+	applyFloorLighting(if state then state.floor else 1)
 	local theme = Config.Floors[if state then state.floor else 1]
 	coverLabel.Text = theme.name:upper()
 	blackout(false, 0.5)
@@ -684,6 +721,7 @@ local function playAscend()
 
 	-- Arrive: doors open on the lobby, then the camera pulls back to the menu view.
 	shake = 0
+	applyFloorLighting(nil)
 	slideLobbyDoors(true, 0.01)
 	cut(lobbyDoorShot())
 	blackout(false, 0.4)
@@ -699,6 +737,7 @@ local function applyCamera(phase: string)
 	end
 	stopCinematic()
 	if phase == "lobby" then
+		applyFloorLighting(nil)
 		camera.CameraType = Enum.CameraType.Scriptable
 		camera.CFrame = menuCameraPart.CFrame
 	else
@@ -790,13 +829,12 @@ local function render()
 		local count = state.dex[id] or 0
 		if count > 0 then
 			found += 1
-			c.blob.BackgroundColor3 = c.gloop.color
-			c.q.Text = ""
+			c.view.ImageColor3 = Color3.new(1, 1, 1)
 			c.name.Text = c.gloop.name
 			c.info.Text = ("Caught %d  •  %d HP  •  $%s"):format(count, c.gloop.hp, Config.formatNumber(c.gloop.value))
 		else
-			c.blob.BackgroundColor3 = Color3.fromRGB(30, 28, 40)
-			c.q.Text = "?"
+			-- Undiscovered: a black silhouette.
+			c.view.ImageColor3 = Color3.new(0, 0, 0)
 			c.name.Text = "???"
 			c.info.Text = "+" .. Config.Tiers[c.gloop.tier].firstCatchResearch .. " Research on first catch"
 		end
@@ -854,14 +892,18 @@ local function render()
 			b.Text = "Owned"
 		end
 	end
-	local weights = Config.gloopWeights(state.luck)
+	-- Show odds for the floor picked in the menu.
+	local shownLuck = state.luck - Config.Floors[state.floor].luck + Config.Floors[selectedFloor].luck
+	local weights = Config.gloopWeights(shownLuck, selectedFloor)
 	local total = 0
 	for _, w in weights do
 		total += w
 	end
-	local odds = { ("Monster odds at your luck (+%.0f%%):"):format(state.luck * 100) }
+	local odds = { ("Monster odds on floor B%d at your luck (+%.0f%%):"):format(selectedFloor, shownLuck * 100) }
 	for i, g in Config.Gloops do
-		table.insert(odds, ("%s %.2f%%"):format(g.name, weights[i] / total * 100))
+		if weights[i] > 0 then
+			table.insert(odds, ("%s %.2f%%"):format(g.name, weights[i] / total * 100))
+		end
 	end
 	oddsLabel.Text = table.concat(odds, "   ")
 
@@ -883,6 +925,8 @@ renderFloor = function()
 	floorPrev.Visible = selectedFloor > 1
 	floorNext.Visible = selectedFloor < state.maxFloor
 end
+
+rerender = render
 
 Remotes.State.OnClientEvent:Connect(function(newState)
 	state = newState

@@ -335,7 +335,199 @@ function World.setDoor(factory: Factory, open: boolean, instant: boolean?)
 	end
 end
 
--- Repaint a factory for the floor it is being used as.
+-- ===== Floor decorations =====
+-- Built fresh each shift into a "Decor" folder, along the walls and ceiling so
+-- the middle of the floor stays clear for chasing monsters.
+local DECOR: { [string]: (folder: Folder, at: (x: number, y: number, z: number) -> CFrame, rng: Random) -> () } = {}
+
+local function deco(folder: Folder, props: { [string]: any }): Part
+	props.CanCollide = if props.CanCollide == nil then false else props.CanCollide
+	props.CanQuery = false
+	props.Parent = folder
+	return part(props)
+end
+
+local function emitter(parent: Instance, color: Color3, rate: number, speed: number, size: number, lifetime: number, accel: Vector3?)
+	local e = Instance.new("ParticleEmitter")
+	e.Color = ColorSequence.new(color)
+	e.LightEmission = 0.6
+	e.Rate = rate
+	e.Speed = NumberRange.new(speed * 0.5, speed)
+	e.Size = NumberSequence.new(size, 0)
+	e.Lifetime = NumberRange.new(lifetime * 0.6, lifetime)
+	e.Acceleration = accel or Vector3.zero
+	e.SpreadAngle = Vector2.new(25, 25)
+	e.Parent = parent
+end
+
+-- Wall spots between the vents (vents sit at z = -15, 5 and 25).
+local WALL_SLOTS = { -5, 15, 34 }
+
+DECOR.bottling = function(folder, at, rng)
+	-- Bottle racks along both side walls.
+	for _, side in { -1, 1 } do
+		for _, z in WALL_SLOTS do
+			local x = side * 52.5
+			deco(folder, { Size = Vector3.new(3, 9, 7), CFrame = at(x, 4.5, z), Color = Color3.fromRGB(70, 70, 78), Material = Enum.Material.Metal, CanCollide = true })
+			for shelf = 1, 3 do
+				for i = -2, 2 do
+					deco(folder, {
+						Shape = Enum.PartType.Cylinder,
+						Size = Vector3.new(1.1, 0.7, 0.7),
+						CFrame = at(x - side * 1.6, shelf * 2.6 + 0.2, z + i * 1.25) * CFrame.Angles(0, 0, math.rad(90)),
+						Color = Color3.fromRGB(120, 255, 120):Lerp(Color3.fromRGB(255, 120, 200), rng:NextNumber()),
+						Material = Enum.Material.Neon,
+						Transparency = 0.2,
+					})
+				end
+			end
+		end
+	end
+	-- Ceiling pipes with green pressure lamps.
+	for _, z in { -12, 12 } do
+		deco(folder, { Shape = Enum.PartType.Cylinder, Size = Vector3.new(108, 1.6, 1.6), CFrame = at(0, 19.5, z), Color = Color3.fromRGB(140, 145, 150), Material = Enum.Material.Metal })
+		for x = -45, 45, 30 do
+			deco(folder, { Size = Vector3.new(2, 2, 2), CFrame = at(x, 19.5, z), Color = Color3.fromRGB(90, 255, 90), Material = Enum.Material.Neon })
+		end
+	end
+	-- Hazard stripes marking the walkway.
+	for i = -5, 5 do
+		deco(folder, { Size = Vector3.new(4, 0.05, 1), CFrame = at(i * 9, 0.03, -21), Color = if i % 2 == 0 then Color3.fromRGB(240, 190, 40) else Color3.fromRGB(30, 30, 30) })
+	end
+end
+
+DECOR.sludge = function(folder, at, rng)
+	-- Bubbling sludge pools on the floor (safe to walk through).
+	for _ = 1, 5 do
+		local x, z = rng:NextNumber(-40, 40), rng:NextNumber(-10, 30)
+		local r = rng:NextNumber(7, 12)
+		local pool = deco(folder, { Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.2, r, r * rng:NextNumber(0.7, 1)), CFrame = at(x, 0.1, z) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(110, 220, 40), Material = Enum.Material.Neon, Transparency = 0.25 })
+		emitter(pool, Color3.fromRGB(150, 255, 80), 6, 3, 0.8, 1.2, Vector3.new(0, 2, 0))
+	end
+	-- Rusty barrel stacks by the walls.
+	for _, side in { -1, 1 } do
+		for _, z in WALL_SLOTS do
+			for i = 0, 2 do
+				deco(folder, { Shape = Enum.PartType.Cylinder, Size = Vector3.new(4, 3, 3), CFrame = at(side * (52 - (i % 2) * 3), 2, z + (i - 1) * 3.2) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(120, 70, 40), Material = Enum.Material.CorrodedMetal, CanCollide = true })
+			end
+			deco(folder, { Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.2, 2.8, 2.8), CFrame = at(side * 52, 4.05, z) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(130, 255, 60), Material = Enum.Material.Neon })
+		end
+	end
+	-- Leaky pipes hanging from the ceiling.
+	for _ = 1, 6 do
+		local x, z = rng:NextNumber(-45, 45), rng:NextNumber(-15, 30)
+		local pipe = deco(folder, { Shape = Enum.PartType.Cylinder, Size = Vector3.new(6, 1.2, 1.2), CFrame = at(x, 19, z) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(100, 80, 60), Material = Enum.Material.CorrodedMetal })
+		local drip = Instance.new("Attachment")
+		drip.Position = Vector3.new(-3, 0, 0)
+		drip.Parent = pipe
+		emitter(drip, Color3.fromRGB(130, 255, 60), 4, 0.5, 0.35, 1.5, Vector3.new(0, -30, 0))
+	end
+end
+
+DECOR.crystal = function(folder, at, rng)
+	local function cluster(x: number, y: number, z: number, down: boolean)
+		for _ = 1, rng:NextInteger(3, 5) do
+			local h = rng:NextNumber(3, 8)
+			local tilt = CFrame.Angles(rng:NextNumber(-0.5, 0.5), rng:NextNumber(0, 6.28), rng:NextNumber(-0.5, 0.5))
+			local base = at(x, y, z) * (if down then CFrame.Angles(math.pi, 0, 0) else CFrame.identity) * tilt
+			deco(folder, {
+				Size = Vector3.new(1.2, h, 1.2),
+				CFrame = base * CFrame.new(0, h / 2, 0) * CFrame.Angles(0, math.rad(45), 0),
+				Color = Color3.fromRGB(110, 200, 255):Lerp(Color3.fromRGB(220, 130, 255), rng:NextNumber()),
+				Material = Enum.Material.Neon,
+				Transparency = 0.15,
+			})
+		end
+	end
+	for _, side in { -1, 1 } do
+		for _, z in WALL_SLOTS do
+			cluster(side * 51, 0, z, false)
+			local rock = deco(folder, { Shape = Enum.PartType.Ball, Size = Vector3.one * rng:NextNumber(4, 6), CFrame = at(side * 49, 1, z + 4), Color = Color3.fromRGB(70, 75, 95), Material = Enum.Material.Slate, CanCollide = true })
+			local _ = rock
+		end
+	end
+	-- Crystals hanging from the ceiling.
+	for _ = 1, 8 do
+		cluster(rng:NextNumber(-45, 45), 22, rng:NextNumber(-20, 35), true)
+	end
+	-- Glimmering dust.
+	local dust = deco(folder, { Size = Vector3.new(100, 1, 70), CFrame = at(0, 10, 5), Transparency = 1 })
+	emitter(dust, Color3.fromRGB(180, 230, 255), 20, 0.5, 0.25, 4)
+end
+
+DECOR.vault = function(folder, at, rng)
+	local gold = Color3.fromRGB(255, 205, 70)
+	-- Giant round vault door on each side wall.
+	for _, side in { -1, 1 } do
+		local door = at(side * 54.4, 10, 15) * CFrame.Angles(0, 0, math.rad(0))
+		deco(folder, { Shape = Enum.PartType.Cylinder, Size = Vector3.new(1, 16, 16), CFrame = door, Color = Color3.fromRGB(170, 170, 180), Material = Enum.Material.Metal })
+		for i = 0, 5 do
+			deco(folder, { Size = Vector3.new(0.6, 12, 0.8), CFrame = door * CFrame.new(-side * 0.7, 0, 0) * CFrame.Angles(math.rad(i * 30), 0, 0), Color = Color3.fromRGB(120, 120, 130), Material = Enum.Material.Metal })
+		end
+		deco(folder, { Shape = Enum.PartType.Cylinder, Size = Vector3.new(1.4, 3, 3), CFrame = door * CFrame.new(-side * 1, 0, 0), Color = gold, Material = Enum.Material.Metal })
+	end
+	-- Stacks of gold bars and coin piles.
+	local function bars(x: number, z: number)
+		for layer = 0, 2 do
+			for i = 0, 2 - layer do
+				deco(folder, { Size = Vector3.new(2.4, 0.8, 1.2), CFrame = at(x + (i - (2 - layer) / 2) * 2.5, 0.4 + layer * 0.8, z), Color = gold, Material = Enum.Material.Metal, CanCollide = true })
+			end
+		end
+	end
+	for _, side in { -1, 1 } do
+		bars(side * 46, -6)
+		bars(side * 46, 32)
+	end
+	for _ = 1, 10 do
+		local x, z = rng:NextNumber(-48, 48), rng:NextNumber(-15, 36)
+		deco(folder, { Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.6, rng:NextNumber(2.5, 4), rng:NextNumber(2.5, 4)), CFrame = at(x, 0.3, z) * CFrame.Angles(0, 0, math.rad(90)), Color = gold, Material = Enum.Material.Metal })
+	end
+	-- Chandeliers.
+	for _, x in { -25, 25 } do
+		local c = deco(folder, { Shape = Enum.PartType.Ball, Size = Vector3.one * 3, CFrame = at(x, 17, 5), Color = Color3.fromRGB(255, 240, 200), Material = Enum.Material.Neon })
+		local light = Instance.new("PointLight")
+		light.Color = Color3.fromRGB(255, 220, 150)
+		light.Range = 30
+		light.Brightness = 1.5
+		light.Parent = c
+		emitter(c, gold, 6, 1, 0.3, 2, Vector3.new(0, -2, 0))
+	end
+end
+
+DECOR.void = function(folder, at, rng)
+	-- Floating broken cubes.
+	for _ = 1, 16 do
+		local size = rng:NextNumber(1.5, 4)
+		deco(folder, {
+			Size = Vector3.one * size,
+			CFrame = at(rng:NextNumber(-50, 50), rng:NextNumber(10, 20), rng:NextNumber(-25, 38)) * CFrame.Angles(rng:NextNumber(0, 6.28), rng:NextNumber(0, 6.28), 0),
+			Color = Color3.fromRGB(30, 15, 50),
+			Material = Enum.Material.Glass,
+		})
+	end
+	-- Glowing rifts torn into the side walls.
+	for _, side in { -1, 1 } do
+		for _, z in WALL_SLOTS do
+			for i = 0, 3 do
+				deco(folder, {
+					Size = Vector3.new(0.3, rng:NextNumber(2, 4), 0.6),
+					CFrame = at(side * 54.7, 5 + i * 2.6, z + rng:NextNumber(-1, 1)) * CFrame.Angles(rng:NextNumber(-0.4, 0.4), 0, 0),
+					Color = Color3.fromRGB(210, 110, 255),
+					Material = Enum.Material.Neon,
+				})
+			end
+		end
+	end
+	-- Purple floor grid.
+	for x = -50, 50, 10 do
+		deco(folder, { Size = Vector3.new(0.15, 0.05, 76), CFrame = at(x, 0.03, 0), Color = Color3.fromRGB(150, 60, 230), Material = Enum.Material.Neon, Transparency = 0.5 })
+	end
+	-- Drifting stars.
+	local stars = deco(folder, { Size = Vector3.new(100, 1, 70), CFrame = at(0, 12, 5), Transparency = 1 })
+	emitter(stars, Color3.fromRGB(230, 200, 255), 25, 0.3, 0.3, 5)
+end
+
+-- Repaint and redecorate a factory for the floor it is being used as.
 function World.applyFloor(factory: Factory, floorIndex: number)
 	local theme = Config.Floors[floorIndex] or Config.Floors[1]
 	for _, child in factory.model:GetChildren() do
@@ -343,8 +535,10 @@ function World.applyFloor(factory: Factory, floorIndex: number)
 			local name = child.Name
 			if name == "Floor" then
 				child.Color = theme.floor
+				child.Material = theme.floorMat
 			elseif string.sub(name, 1, 4) == "Wall" then
 				child.Color = theme.wall
+				child.Material = theme.wallMat
 			elseif name == "Light" then
 				child.Color = theme.light
 				local light = child:FindFirstChildOfClass("PointLight")
@@ -354,6 +548,20 @@ function World.applyFloor(factory: Factory, floorIndex: number)
 			end
 		end
 	end
+	local old = factory.model:FindFirstChild("Decor")
+	if old then
+		old:Destroy()
+	end
+	local folder = Instance.new("Folder")
+	folder.Name = "Decor"
+	local function at(x: number, y: number, z: number): CFrame
+		return factory.origin * CFrame.new(x, y, z)
+	end
+	local builder = DECOR[theme.decor]
+	if builder then
+		builder(folder, at, Random.new(factory.index * 101 + floorIndex))
+	end
+	folder.Parent = factory.model
 end
 
 function World.setVents(factory: Factory, on: boolean)

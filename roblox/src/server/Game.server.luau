@@ -12,6 +12,7 @@ local Monetization = require(script.Parent.Monetization)
 local World = require(script.Parent.World)
 local Leaderboard = require(script.Parent.Leaderboard)
 local Weapons = require(script.Parent.Weapons)
+local MonsterModels = require(ReplicatedStorage.Shared.MonsterModels)
 
 -- ===== Remotes =====
 local remotes = Instance.new("Folder")
@@ -160,7 +161,7 @@ local function cashMultiplier(player: Player): number
 end
 
 local function averageMonsterValue(player: Player): number
-	local weights = Config.gloopWeights(luck(player))
+	local weights = Config.gloopWeights(luck(player), floorTheme(player).index)
 	local total, sum = 0, 0
 	for i, w in weights do
 		total += w
@@ -177,7 +178,7 @@ Monetization.setIncomeFunction(function(player: Player): number
 end)
 
 local function rollSpecies(player: Player): number
-	local weights = Config.gloopWeights(luck(player))
+	local weights = Config.gloopWeights(luck(player), floorTheme(player).index)
 	local total = 0
 	for _, w in weights do
 		total += w
@@ -280,29 +281,8 @@ end
 local function makeMonsterPart(species: number, position: Vector3): (BasePart, Frame, TextLabel)
 	local info = Config.Gloops[species]
 	local tier = Config.Tiers[info.tier]
-	local body = Instance.new("Part")
+	local body = MonsterModels.build(info, CFrame.new(position + Vector3.new(0, info.size * 0.55, 0)))
 	body.Name = info.id
-	body.Shape = Enum.PartType.Ball
-	body.Size = Vector3.one * info.size
-	body.Anchored = true
-	body.CanCollide = false
-	body.CanQuery = false
-	body.Color = info.color
-	body.Material = if info.tier >= 4 then Enum.Material.Neon else Enum.Material.SmoothPlastic
-	body.CFrame = CFrame.new(position + Vector3.new(0, info.size / 2, 0))
-	-- Two eyes so they read as creatures, not balls.
-	for _, side in { -1, 1 } do
-		local eye = Instance.new("Part")
-		eye.Name = "Eye"
-		eye.Shape = Enum.PartType.Ball
-		eye.Size = Vector3.one * info.size * 0.28
-		eye.Color = Color3.new(1, 1, 1)
-		eye.Anchored = true
-		eye.CanCollide = false
-		eye.CanQuery = false
-		eye.CFrame = body.CFrame * CFrame.new(side * info.size * 0.2, info.size * 0.15, -info.size * 0.42)
-		eye.Parent = body
-	end
 	if info.tier >= 3 then
 		local light = Instance.new("PointLight")
 		light.Color = info.color
@@ -490,7 +470,7 @@ local function moveMonsters(player: Player, s: Session, dt: number)
 			local step = toTarget.Unit * math.min(speed * dt, toTarget.Magnitude)
 			local nextFlat = flat + step
 			local hop = math.abs(math.sin(os.clock() * 8 + m.species)) * 0.6
-			local newPos = Vector3.new(nextFlat.X, factory.origin.Y + info.size / 2 + hop, nextFlat.Z)
+			local newPos = Vector3.new(nextFlat.X, factory.origin.Y + info.size * 0.55 + hop, nextFlat.Z)
 			placeMonster(m, CFrame.lookAt(newPos, newPos + step))
 		end
 	end
@@ -536,7 +516,9 @@ local function catchNearby(player: Player, s: Session)
 		else
 			table.insert(s.carried, m.species)
 			s.shiftCaught += 1
-			s.shiftBest = math.max(s.shiftBest, m.species)
+			if s.shiftBest == 0 or Config.Gloops[m.species].tier > Config.Gloops[s.shiftBest].tier then
+				s.shiftBest = m.species
+			end
 			table.remove(s.monsters, i)
 			local body = m.part
 			for _, child in body:GetChildren() do
@@ -551,7 +533,7 @@ local function catchNearby(player: Player, s: Session)
 			end)
 			recordCatch(player, m.species)
 			markDirty(player)
-			if m.species >= Config.RARE_ANNOUNCE_INDEX then
+			if Config.Gloops[m.species].tier >= Config.RARE_ANNOUNCE_TIER then
 				notify(nil, player.DisplayName .. " caught a " .. Config.Gloops[m.species].name .. "!", "rare")
 			end
 		end
@@ -701,7 +683,7 @@ local function endShift(player: Player, s: Session)
 	local research = 0
 	if d then
 		research = math.floor(s.shiftCaught * Config.RESEARCH_PER_CAUGHT)
-		if s.shiftBest >= Config.RARE_ANNOUNCE_INDEX - 1 then
+		if s.shiftBest > 0 and Config.Gloops[s.shiftBest].tier >= 4 then
 			research += Config.RESEARCH_PER_RARE
 		end
 		d.research += research

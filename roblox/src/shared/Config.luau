@@ -35,13 +35,21 @@ Config.MONSTER_SPEED = 6
 -- ===== Monsters (gloops) =====
 -- weight = relative chance at luck 0. Odds are shown in the shop, as Roblox
 -- requires for anything paid that changes random outcomes.
+-- floor = nil: found on every floor. floor = n: only found on floor Bn.
+-- body: the look built by MonsterModels.
 Config.Gloops = {
-	{ id = "Gloop", name = "Gloop", tier = 1, value = 5, hp = 20, weight = 600, color = Color3.fromRGB(120, 220, 90), size = 2.2, speed = 1.0 },
-	{ id = "Fizzpop", name = "Fizzpop", tier = 2, value = 18, hp = 45, weight = 250, color = Color3.fromRGB(255, 120, 200), size = 2.4, speed = 1.3 },
-	{ id = "Murkling", name = "Murkling", tier = 3, value = 60, hp = 120, weight = 100, color = Color3.fromRGB(80, 110, 60), size = 2.8, speed = 0.8 },
-	{ id = "Chimeshard", name = "Chimeshard", tier = 4, value = 250, hp = 260, weight = 38, color = Color3.fromRGB(120, 200, 255), size = 2.6, speed = 1.6 },
-	{ id = "Gobbet", name = "Golden Gobbet", tier = 5, value = 1200, hp = 700, weight = 10, color = Color3.fromRGB(255, 205, 60), size = 3.0, speed = 1.9 },
-	{ id = "Voidwisp", name = "Void Wisp", tier = 6, value = 8000, hp = 2000, weight = 2, color = Color3.fromRGB(110, 40, 200), size = 3.4, speed = 2.3 },
+	{ id = "Gloop", name = "Gloop", tier = 1, body = "blob", value = 5, hp = 20, weight = 600, color = Color3.fromRGB(120, 220, 90), size = 2.4, speed = 1.0 },
+	{ id = "Fizzpop", name = "Fizzpop", tier = 2, body = "fizzy", value = 18, hp = 45, weight = 250, color = Color3.fromRGB(255, 120, 200), size = 2.5, speed = 1.3 },
+	{ id = "Murkling", name = "Murkling", tier = 3, body = "lumpy", value = 60, hp = 120, weight = 100, color = Color3.fromRGB(80, 110, 60), size = 3.0, speed = 0.8 },
+	{ id = "Chimeshard", name = "Chimeshard", tier = 4, body = "crystal", value = 250, hp = 260, weight = 38, color = Color3.fromRGB(120, 200, 255), size = 2.7, speed = 1.6 },
+	{ id = "Gobbet", name = "Golden Gobbet", tier = 5, body = "royal", value = 1200, hp = 700, weight = 10, color = Color3.fromRGB(255, 205, 60), size = 3.0, speed = 1.9 },
+	{ id = "Voidwisp", name = "Void Wisp", tier = 6, body = "ghost", value = 8000, hp = 2000, weight = 2, color = Color3.fromRGB(110, 40, 200), size = 3.2, speed = 2.3 },
+	-- Floor signature monsters.
+	{ id = "Corky", name = "Corky", floor = 1, tier = 2, body = "corked", value = 25, hp = 60, weight = 120, color = Color3.fromRGB(150, 230, 120), size = 2.6, speed = 1.1 },
+	{ id = "Sludgemaw", name = "Sludgemaw", floor = 2, tier = 3, body = "maw", value = 90, hp = 180, weight = 80, color = Color3.fromRGB(110, 170, 50), size = 3.4, speed = 0.9 },
+	{ id = "Prismite", name = "Prismite", floor = 3, tier = 4, body = "prism", value = 350, hp = 400, weight = 40, color = Color3.fromRGB(150, 220, 255), size = 2.8, speed = 1.7 },
+	{ id = "Coinmunch", name = "Coinmunch", floor = 4, tier = 5, body = "coinmunch", value = 1500, hp = 900, weight = 22, color = Color3.fromRGB(240, 190, 60), size = 3.2, speed = 1.8 },
+	{ id = "Riftling", name = "Riftling", floor = 5, tier = 6, body = "rift", value = 10000, hp = 2500, weight = 10, color = Color3.fromRGB(190, 70, 255), size = 3.3, speed = 2.4 },
 }
 
 -- Rarity tiers: label colour, Research for the first ever catch of a monster
@@ -82,7 +90,7 @@ end
 Config.MELEE_CONE_DOT = 0.35 -- how wide a melee swing reaches (cosine of half angle)
 Config.AIM_ASSIST_STUDS = 2.5 -- gun shots snap to a monster this close to the aim line
 
-Config.RARE_ANNOUNCE_INDEX = 5
+Config.RARE_ANNOUNCE_TIER = 5 -- catches at or above this tier are shouted to the server
 
 -- ===== Equipment (bought with Cash, many levels) =====
 -- cost(level) = baseCost * growth ^ level; value(level) = values[level + 1]
@@ -159,15 +167,19 @@ Config.RESEARCH_PER_RARE = 1 -- extra per monster at or above RARE_ANNOUNCE_INDE
 -- and anything bought with Robux stay) and unlocks the next floor down.
 -- Deeper floors: monsters are worth more, have more health, and rares are likelier.
 Config.Floors = {
-	{ name = "Bottling Floor", wall = Color3.fromRGB(85, 88, 95), floor = Color3.fromRGB(55, 58, 62), light = Color3.fromRGB(210, 255, 210), value = 1, hp = 1, luck = 0 },
-	{ name = "Sludge Works", wall = Color3.fromRGB(70, 95, 60), floor = Color3.fromRGB(45, 60, 40), light = Color3.fromRGB(170, 255, 120), value = 3, hp = 2, luck = 0.25 },
-	{ name = "Crystal Caverns", wall = Color3.fromRGB(70, 90, 130), floor = Color3.fromRGB(40, 50, 80), light = Color3.fromRGB(140, 210, 255), value = 9, hp = 4, luck = 0.5 },
-	{ name = "Gold Vault", wall = Color3.fromRGB(140, 110, 50), floor = Color3.fromRGB(80, 65, 30), light = Color3.fromRGB(255, 220, 140), value = 27, hp = 8, luck = 0.8 },
-	{ name = "The Void", wall = Color3.fromRGB(50, 30, 75), floor = Color3.fromRGB(25, 15, 40), light = Color3.fromRGB(200, 120, 255), value = 81, hp = 16, luck = 1.2 },
+	{ name = "Bottling Floor", decor = "bottling", wall = Color3.fromRGB(85, 88, 95), wallMat = Enum.Material.Concrete, floor = Color3.fromRGB(55, 58, 62), floorMat = Enum.Material.DiamondPlate, light = Color3.fromRGB(210, 255, 210), ambient = Color3.fromRGB(40, 45, 45), fog = Color3.fromRGB(10, 14, 10), value = 1, hp = 1, luck = 0 },
+	{ name = "Sludge Works", decor = "sludge", wall = Color3.fromRGB(70, 80, 55), wallMat = Enum.Material.CorrodedMetal, floor = Color3.fromRGB(45, 55, 38), floorMat = Enum.Material.Slate, light = Color3.fromRGB(170, 255, 110), ambient = Color3.fromRGB(35, 50, 25), fog = Color3.fromRGB(20, 40, 10), value = 3, hp = 2, luck = 0.25 },
+	{ name = "Crystal Caverns", decor = "crystal", wall = Color3.fromRGB(60, 70, 100), wallMat = Enum.Material.Slate, floor = Color3.fromRGB(45, 50, 70), floorMat = Enum.Material.Rock, light = Color3.fromRGB(140, 210, 255), ambient = Color3.fromRGB(30, 40, 65), fog = Color3.fromRGB(10, 20, 45), value = 9, hp = 4, luck = 0.5 },
+	{ name = "Gold Vault", decor = "vault", wall = Color3.fromRGB(120, 95, 55), wallMat = Enum.Material.Marble, floor = Color3.fromRGB(200, 190, 170), floorMat = Enum.Material.Marble, light = Color3.fromRGB(255, 220, 140), ambient = Color3.fromRGB(60, 50, 30), fog = Color3.fromRGB(40, 30, 10), value = 27, hp = 8, luck = 0.8 },
+	{ name = "The Void", decor = "void", wall = Color3.fromRGB(40, 20, 70), wallMat = Enum.Material.Glass, floor = Color3.fromRGB(15, 10, 25), floorMat = Enum.Material.Glass, light = Color3.fromRGB(200, 120, 255), ambient = Color3.fromRGB(40, 20, 60), fog = Color3.fromRGB(20, 0, 35), value = 81, hp = 16, luck = 1.2 },
 }
 Config.PRESTIGE_BASE_COST = 250000
 Config.PRESTIGE_COST_GROWTH = 6 -- each prestige costs 6x the last
 Config.PRESTIGE_CASH_BONUS = 0.25 -- +25% cash on every floor per prestige, forever
+
+for i, floor in Config.Floors do
+	floor.index = i
+end
 
 function Config.prestigeCost(prestige: number): number
 	return math.floor(Config.PRESTIGE_BASE_COST * Config.PRESTIGE_COST_GROWTH ^ prestige)
@@ -245,12 +257,17 @@ function Config.canUnlock(skills: { [string]: boolean }, id: string): boolean
 	return true
 end
 
--- Chance table after luck. Luck boosts every non-common weight by (1 + luck * tier/2).
-function Config.gloopWeights(luck: number): { number }
+-- Chance table on a floor after luck. Luck boosts every non-common weight by
+-- (1 + luck * (tier - 1) / 2). Other floors' signature monsters get weight 0.
+function Config.gloopWeights(luck: number, floor: number?): { number }
 	local weights = {}
 	for i, g in Config.Gloops do
-		local boost = if i == 1 then 1 else 1 + luck * (i - 1) / 2
-		weights[i] = g.weight * boost
+		if g.floor and g.floor ~= (floor or 1) then
+			weights[i] = 0
+		else
+			local boost = 1 + luck * (g.tier - 1) / 2
+			weights[i] = g.weight * boost
+		end
 	end
 	return weights
 end

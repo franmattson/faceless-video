@@ -13,7 +13,7 @@ Every name, creature and building here is our own. The whole map is built from c
 5. **Closing.** 10 seconds before the end, the vents shut and an alarm warns you. Anything still in your tank when the timer ends is lost. Anything in the hopper still gets sold.
 6. **Elevator up.** Another cinematic: the doors shut on the factory, the floor counter climbs back to the lobby, and the camera pulls back to the menu with a shift summary: cash, catches, best catch, and Research earned.
 
-**Prestige and deeper floors.** The Prestige tab resets your cash, equipment and weapons for good: you keep skills, Research, the Goo-dex and anything bought with Robux. Each prestige unlocks the next floor down and adds +25% cash on every floor. Pick your floor above the Go to Factory button; the elevator ride counts down to it and the factory is repainted in that floor's colours.
+**Prestige and deeper floors.** The Prestige tab resets your cash, equipment and weapons for good: you keep skills, Research, the Goo-dex and anything bought with Robux. Each prestige unlocks the next floor down and adds +25% cash on every floor. Pick your floor above the Go to Factory button; the elevator ride counts down to it. Each floor has its own look: B1 bottle racks and ceiling pipes, B2 bubbling sludge pools, rusty barrels and dripping pipes, B3 glowing crystal clusters and stalactites, B4 giant vault doors, gold bar stacks and chandeliers, B5 floating cubes, glowing rifts and a neon floor grid, plus its own materials and lighting tint.
 
 | Floor | Name | Monster value | Monster health | Extra luck | Unlocked at |
 |---|---|---|---|---|---|
@@ -46,14 +46,23 @@ Prestiging past 4 keeps adding the +25% cash bonus.
 
 **Skill tree** (bought with Research, earned about 1 per 8 catches plus a bonus for rare catches): four branches, Shift (longer shifts), Vents (faster spawns), Luck (rarer monsters) and Value (more cash), plus a Pipe Network capstone that empties your tank from anywhere.
 
-| Monster | Rarity | Health | Base value | Odds at 0 luck |
+Monsters are built from parts (eyes with pupils, mouths with teeth, spikes, horns, antennae, feet, tails), each species with its own body.
+
+| Monster | Found on | Rarity | Health | Base value |
 |---|---|---|---|---|
-| Gloop | Common | 20 | 5 | 60% |
-| Fizzpop | Uncommon | 45 | 18 | 25% |
-| Murkling | Rare | 120 | 60 | 10% |
-| Chimeshard | Epic | 260 | 250 | 3.8% |
-| Golden Gobbet | Legendary | 700 | 1,200 | 1% |
-| Void Wisp | Mythic | 2,000 | 8,000 | 0.2% |
+| Gloop | every floor | Common | 20 | 5 |
+| Fizzpop | every floor | Uncommon | 45 | 18 |
+| Murkling | every floor | Rare | 120 | 60 |
+| Chimeshard | every floor | Epic | 260 | 250 |
+| Golden Gobbet | every floor | Legendary | 700 | 1,200 |
+| Void Wisp | every floor | Mythic | 2,000 | 8,000 |
+| Corky (a walking goo bottle) | B1 only | Uncommon | 60 | 25 |
+| Sludgemaw (big toothy mouth, horns) | B2 only | Rare | 180 | 90 |
+| Prismite (glass cube, glowing core) | B3 only | Epic | 400 | 350 |
+| Coinmunch (gold, coin in its mouth) | B4 only | Legendary | 900 | 1,500 |
+| Riftling (three eyes, rings, tail) | B5 only | Mythic | 2,500 | 10,000 |
+
+Health and value are then multiplied by the floor. The Goo-dex shows a 3D preview of each (a black silhouette until discovered) and which floor it lives on.
 
 Catching a Golden Gobbet or Void Wisp is announced to the whole server.
 
