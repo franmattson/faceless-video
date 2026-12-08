@@ -11,11 +11,9 @@ local PlayerData = require(script.Parent.PlayerData)
 local Monetization = {}
 
 local owned: { [Player]: { [string]: boolean } } = {}
-local stormEndsAt = 0
-local incomePerMinute: (Player) -> number = function()
+local incomePerShift: (Player) -> number = function()
 	return 0
 end
-local onStorm: (Player) -> () = function() end
 
 local passKeyById: { [number]: string } = {}
 for passKey, pass in Config.GamePasses do
@@ -40,21 +38,9 @@ function Monetization.ownedPasses(player: Player): { [string]: boolean }
 	return owned[player] or {}
 end
 
-function Monetization.stormActive(): boolean
-	return os.time() < stormEndsAt
-end
-
-function Monetization.stormEndsAt(): number
-	return stormEndsAt
-end
-
--- The game loop tells us how to value a cash pack and what to do when a storm starts.
+-- The game loop tells us what one shift is worth, to size cash packs.
 function Monetization.setIncomeFunction(fn: (Player) -> number)
-	incomePerMinute = fn
-end
-
-function Monetization.setStormCallback(fn: (Player) -> ())
-	onStorm = fn
+	incomePerShift = fn
 end
 
 function Monetization.loadPasses(player: Player)
@@ -83,16 +69,22 @@ end)
 
 local function grantProduct(player: Player, productKey: string): boolean
 	local product = Config.Products[productKey]
-	if product.kind == "cash" then
-		local amount = math.max(product.minimum, math.floor(incomePerMinute(player) * product.minutes))
-		PlayerData.addCash(player, amount)
-		return true
-	elseif product.kind == "storm" then
-		stormEndsAt = math.max(stormEndsAt, os.time()) + product.seconds
-		onStorm(player)
-		return true
+	local data = PlayerData.get(player)
+	if not data then
+		return false
 	end
-	return false
+	if product.kind == "cash" then
+		local amount = math.max(product.minimum, math.floor(incomePerShift(player) * product.shifts))
+		PlayerData.addCash(player, amount)
+	elseif product.kind == "research" then
+		data.research += product.amount
+	elseif product.kind == "frenzy" then
+		data.frenzyShifts += product.shifts
+	else
+		return false
+	end
+	PlayerData.changed(player)
+	return true
 end
 
 MarketplaceService.ProcessReceipt = function(receipt)

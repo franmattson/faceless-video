@@ -1,18 +1,23 @@
 # Meteor Goo Factory (Roblox)
 
-An original factory tycoon. Meteors crash onto your plot and burst into wobbly goo creatures called **gloops**. You run around catching them, unload them into your hopper, and your bottling plant turns them into cash. Spend the cash on upgrades, recycle the factory for a permanent multiplier, and do it again faster.
+An original monster-catching factory game. You clock in from a break-room lobby, ride the elevator down to your own sealed factory floor, and catch the goo monsters (**gloops**) that crawl out of the vents before the shift timer runs out. Unload them into the hopper to bottle them for cash. When the factory closes you ride back up to the lobby to spend what you earned.
 
 Every name, creature and building here is our own. The whole map is built from code, so there are no free models in the game.
 
 ## The game loop
 
-1. **Catch.** Meteors land in the back of your plot every few seconds. Each one leaves a gloop. Touch a gloop to suck it into your tank. Only the plot owner can catch their own gloops, so nobody can steal.
-2. **Unload.** Step on the green pad by the hopper to empty your tank into the factory.
-3. **Process.** The conveyor sends one bottle down the line per tick, and you get paid for each.
-4. **Upgrade.** Bigger tank, faster conveyor, more meteors, more luck, better bottles.
-5. **Recycle.** At $250K, reset your upgrades and cash for +50% cash forever. Each recycle costs 3x the last.
+1. **Lobby menu.** You spawn into the break room with the menu open: Equipment, Skill Tree and Shop tabs, plus a big **Go to Factory** button.
+2. **Elevator down.** A 3 second ride, then the doors open onto your private factory floor. It is fully enclosed, with no sky.
+3. **Shift.** The timer starts (90s base). Monsters crawl out of 6 wall vents and scurry around, running away when you get close. Get within your vacuum reach to suck them into your tank.
+4. **Unload.** Stand on the green pad by the hopper. The conveyor turns each monster into cash.
+5. **Closing.** 10 seconds before the end, the vents shut and an alarm warns you. Anything still in your tank when the timer ends is lost. Anything in the hopper still gets sold.
+6. **Elevator up.** You land back in the lobby with a shift summary: cash, catches, best catch, and Research earned.
 
-| Gloop | Base value | Odds at 0 luck |
+**Equipment** (bought with Cash, 6 to 10 levels each): Goo Tank (capacity), Vacuum Nozzle (reach), Grip Boots (speed), Conveyor Motor (processing speed).
+
+**Skill tree** (bought with Research, earned about 1 per 8 catches plus a bonus for rare catches): four branches, Shift (longer shifts), Vents (faster spawns), Luck (rarer monsters) and Value (more cash), plus a Pipe Network capstone that empties your tank from anywhere.
+
+| Monster | Base value | Odds at 0 luck |
 |---|---|---|
 | Gloop | 5 | 60% |
 | Fizzpop | 18 | 25% |
@@ -21,7 +26,7 @@ Every name, creature and building here is our own. The whole map is built from c
 | Golden Gobbet | 1,200 | 1% |
 | Void Wisp | 8,000 | 0.2% |
 
-Catching a Golden Gobbet or Void Wisp is announced to the whole server, which is good for clips and for selling luck.
+Catching a Golden Gobbet or Void Wisp is announced to the whole server.
 
 ## How it makes Robux
 
@@ -29,22 +34,22 @@ Catching a Golden Gobbet or Void Wisp is announced to the whole server, which is
 
 | Pass | What it does | Suggested price |
 |---|---|---|
-| 2x Cash | Every bottle sells for double | R$199 |
-| Auto Vacuum | Gloops fly into the hopper on their own | R$299 |
-| Mega Tank | Carry twice as many gloops | R$99 |
+| 2x Cash | Every monster sells for double | R$199 |
+| Hopper Drone | Every 5s your tank is flown to the hopper | R$299 |
+| Mega Tank | Carry twice as many monsters | R$99 |
 | Lucky Charm | +100% luck | R$249 |
+| Double Overtime | +60s on every shift | R$149 |
 
 **Developer products** (buy again and again):
 
 | Product | What it does | Suggested price |
 |---|---|---|
-| Pile of Cash | 10 minutes of the buyer's current income | R$25 |
-| Vault of Cash | 1 hour of the buyer's current income | R$99 |
-| Meteor Storm | 3x meteors and +50% luck for the whole server for 5 minutes | R$49 |
+| Pile of Cash | About 3 shifts' worth of the buyer's cash | R$25 |
+| Vault of Cash | About 15 shifts' worth | R$99 |
+| Research Grant | +5 Research for the skill tree | R$49 |
+| Monster Frenzy | Next 3 shifts: 3x spawns and +50% luck | R$49 |
 
-Cash packs scale with the buyer's income, so they stay worth buying at every stage. Meteor Storm helps everyone in the server, which makes the buyer look generous and makes other players want to buy the next one.
-
-The shop shows the exact meteor odds at the player's current luck, because Roblox requires odds to be shown for anything that changes random outcomes.
+The shop shows the exact monster odds at the player's current luck, because Roblox requires odds to be shown for anything paid that changes random outcomes.
 
 ## Safety of purchases
 
@@ -59,11 +64,11 @@ The shop shows the exact meteor odds at the player's current luck, because Roblo
 roblox/
   default.project.json      Rojo map of folders to Studio
   src/shared/Config.luau     All balance numbers, prices and Robux ids
-  src/server/Game.server.luau  Plots, meteors, catching, factory, upgrades
-  src/server/World.luau      Builds the hub and the 6 plots from parts
+  src/server/Game.server.luau  Lobby, shifts, monsters, catching, equipment, skills
+  src/server/World.luau      Builds the sealed lobby and 8 factory floors
   src/server/PlayerData.luau Saving and loading (DataStore)
   src/server/Monetization.luau Game passes and developer products
-  src/client/HUD.client.luau Cash bar, upgrade menu, Robux shop, toasts
+  src/client/Menu.client.luau Lobby menu, skill tree, shop, shift HUD, summary
 ```
 
 ## Getting it into Studio
@@ -74,17 +79,17 @@ roblox/
 
 - `ReplicatedStorage > Shared` (Folder) with a ModuleScript `Config`
 - `ServerScriptService > Server` (Folder) with a Script `Game` and ModuleScripts `World`, `PlayerData`, `Monetization`
-- `StarterPlayer > StarterPlayerScripts > Client` (Folder) with a LocalScript `HUD`
+- `StarterPlayer > StarterPlayerScripts > Client` (Folder) with a LocalScript `Menu`
 
 Then:
 
-1. Game Settings > Security: turn on **Enable Studio Access to API Services** so saving works while testing.
-2. Game Settings > Basic Info (or the Creator Dashboard): set max players to **6**, one per plot.
+1. Saving only works once the place is published. After publishing, turn on Game Settings > Security > **Enable Studio Access to API Services**. Before that the game runs fine but progress resets each test.
+2. Game Settings > Basic Info (or the Creator Dashboard): set max players to **8**, one per factory floor.
 3. Press Play to test.
 
 ## Turning on Robux items
 
 1. Publish the place (File > Publish to Roblox).
-2. On the Creator Dashboard, open the experience > Monetization, and create the 4 passes and 3 products above.
+2. On the Creator Dashboard, open the experience > Monetization, and create the 5 passes and 4 products above.
 3. Paste each numeric id into `Config.GamePasses` / `Config.Products` in `Config.luau`. Items with id 0 show as "Coming soon".
 4. Test purchases in Studio are free and do not charge Robux.

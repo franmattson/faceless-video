@@ -19,8 +19,11 @@ local PlayerData = {}
 export type Data = {
 	cash: number,
 	totalEarned: number,
-	rebirths: number,
-	upgrades: { [string]: number },
+	research: number,
+	shifts: number,
+	frenzyShifts: number, -- shifts left on a bought Monster Frenzy
+	equipment: { [string]: number },
+	skills: { [string]: boolean },
 	receipts: { [string]: boolean }, -- developer-product receipts already granted
 	receiptOrder: { string },
 }
@@ -30,15 +33,18 @@ local loadFailed: { [Player]: boolean } = {}
 local changedCallbacks: { (Player) -> () } = {}
 
 local function defaultData(): Data
-	local upgrades = {}
-	for id in Config.Upgrades do
-		upgrades[id] = 0
+	local equipment = {}
+	for id in Config.Equipment do
+		equipment[id] = 0
 	end
 	return {
 		cash = Config.STARTING_CASH,
 		totalEarned = 0,
-		rebirths = 0,
-		upgrades = upgrades,
+		research = 0,
+		shifts = 0,
+		frenzyShifts = 0,
+		equipment = equipment,
+		skills = {},
 		receipts = {},
 		receiptOrder = {},
 	}
@@ -51,10 +57,17 @@ local function reconcile(saved: any): Data
 	end
 	data.cash = tonumber(saved.cash) or data.cash
 	data.totalEarned = tonumber(saved.totalEarned) or 0
-	data.rebirths = tonumber(saved.rebirths) or 0
-	if type(saved.upgrades) == "table" then
-		for id in Config.Upgrades do
-			data.upgrades[id] = tonumber(saved.upgrades[id]) or 0
+	data.research = tonumber(saved.research) or 0
+	data.shifts = tonumber(saved.shifts) or 0
+	data.frenzyShifts = tonumber(saved.frenzyShifts) or 0
+	if type(saved.equipment) == "table" then
+		for id in Config.Equipment do
+			data.equipment[id] = tonumber(saved.equipment[id]) or 0
+		end
+	end
+	if type(saved.skills) == "table" then
+		for id in Config.SkillTree do
+			data.skills[id] = saved.skills[id] == true or nil
 		end
 	end
 	if type(saved.receiptOrder) == "table" then
@@ -122,8 +135,11 @@ function PlayerData.save(player: Player): boolean
 	local payload = {
 		cash = data.cash,
 		totalEarned = data.totalEarned,
-		rebirths = data.rebirths,
-		upgrades = data.upgrades,
+		research = data.research,
+		shifts = data.shifts,
+		frenzyShifts = data.frenzyShifts,
+		equipment = data.equipment,
+		skills = data.skills,
 		receiptOrder = data.receiptOrder,
 	}
 	local ok, err = retry(function()

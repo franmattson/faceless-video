@@ -1,127 +1,163 @@
 --!strict
 -- All tunable numbers for Meteor Goo Factory live here.
--- Change balance, prices and Robux product ids in this one file.
+-- Balance, prices, the skill tree and Robux product ids are all in this one file.
 
 local Config = {}
 
-Config.DATASTORE_NAME = "MeteorGooFactory_v1"
+Config.DATASTORE_NAME = "MeteorGooFactory_v2"
 Config.AUTOSAVE_SECONDS = 120
 Config.STARTING_CASH = 0
 
--- Plots: one per player, laid out in a ring around the spawn.
-Config.MAX_PLOTS = 6
-Config.PLOT_SIZE = 110
-Config.PLOT_RING_RADIUS = 150
+-- ===== Shifts =====
+-- Players wait in the lobby (menu), then ride the elevator down for a timed shift.
+Config.MAX_FACTORIES = 8 -- one private factory floor per player
+Config.BASE_SHIFT_SECONDS = 90
+Config.CLOSING_WARNING_SECONDS = 10 -- vents stop this long before the shift ends
+Config.ELEVATOR_SECONDS = 3 -- ride time each way
+Config.BASE_SPAWN_INTERVAL = 2.2 -- seconds between monsters at the start
+Config.MAX_MONSTERS = 30
+Config.MONSTER_SPEED = 6
 
--- Meteors and gloops
-Config.MAX_GLOOPS_PER_PLOT = 25
-Config.GLOOP_LIFETIME = 75 -- seconds before an uncollected gloop evaporates
-Config.METEOR_FALL_TIME = 1.4
-
--- Gloop species. weight = relative chance at luck 0.
--- Odds are shown to players in the shop (Roblox rule for anything that changes random odds).
+-- ===== Monsters (gloops) =====
+-- weight = relative chance at luck 0. Odds are shown in the shop, as Roblox
+-- requires for anything paid that changes random outcomes.
 Config.Gloops = {
-	{ id = "Gloop", name = "Gloop", value = 5, weight = 600, color = Color3.fromRGB(120, 220, 90), size = 2.2 },
-	{ id = "Fizzpop", name = "Fizzpop", value = 18, weight = 250, color = Color3.fromRGB(255, 120, 200), size = 2.4 },
-	{ id = "Murkling", name = "Murkling", value = 60, weight = 100, color = Color3.fromRGB(80, 110, 60), size = 2.8 },
-	{ id = "Chimeshard", name = "Chimeshard", value = 250, weight = 38, color = Color3.fromRGB(120, 200, 255), size = 2.6 },
-	{ id = "Gobbet", name = "Golden Gobbet", value = 1200, weight = 10, color = Color3.fromRGB(255, 205, 60), size = 3.0 },
-	{ id = "Voidwisp", name = "Void Wisp", value = 8000, weight = 2, color = Color3.fromRGB(110, 40, 200), size = 3.4 },
+	{ id = "Gloop", name = "Gloop", value = 5, weight = 600, color = Color3.fromRGB(120, 220, 90), size = 2.2, speed = 1.0 },
+	{ id = "Fizzpop", name = "Fizzpop", value = 18, weight = 250, color = Color3.fromRGB(255, 120, 200), size = 2.4, speed = 1.3 },
+	{ id = "Murkling", name = "Murkling", value = 60, weight = 100, color = Color3.fromRGB(80, 110, 60), size = 2.8, speed = 0.8 },
+	{ id = "Chimeshard", name = "Chimeshard", value = 250, weight = 38, color = Color3.fromRGB(120, 200, 255), size = 2.6, speed = 1.6 },
+	{ id = "Gobbet", name = "Golden Gobbet", value = 1200, weight = 10, color = Color3.fromRGB(255, 205, 60), size = 3.0, speed = 1.9 },
+	{ id = "Voidwisp", name = "Void Wisp", value = 8000, weight = 2, color = Color3.fromRGB(110, 40, 200), size = 3.4, speed = 2.3 },
 }
--- Gloops at or above this index trigger a server-wide "rare catch" shout.
 Config.RARE_ANNOUNCE_INDEX = 5
 
--- Upgrades bought with in-game Cash. cost(level) = baseCost * growth ^ level
--- value(level) = values[level + 1] (level 0 is the free starting value)
-Config.Upgrades = {
-	Backpack = {
+-- ===== Equipment (bought with Cash, many levels) =====
+-- cost(level) = baseCost * growth ^ level; value(level) = values[level + 1]
+Config.Equipment = {
+	Tank = {
 		order = 1,
-		name = "Bigger Goo Tank",
-		desc = "Carry more gloops at once",
+		name = "Goo Tank",
+		desc = "How many monsters you can carry",
 		baseCost = 50,
 		growth = 2.1,
 		values = { 8, 14, 22, 32, 45, 60, 80, 105, 140, 200 },
-		format = "%d gloops",
+		format = "%d monsters",
+	},
+	Vacuum = {
+		order = 2,
+		name = "Vacuum Nozzle",
+		desc = "How far away you can suck monsters in",
+		baseCost = 75,
+		growth = 2.2,
+		values = { 5, 6.5, 8, 9.5, 11, 13, 15, 17.5, 20 },
+		format = "%.1f stud reach",
+	},
+	Boots = {
+		order = 3,
+		name = "Grip Boots",
+		desc = "Run faster on the factory floor",
+		baseCost = 100,
+		growth = 2.3,
+		values = { 16, 18, 20, 22, 24, 26, 28, 30 },
+		format = "%d speed",
 	},
 	Conveyor = {
-		order = 2,
-		name = "Faster Conveyor",
-		desc = "Factory processes gloops faster",
+		order = 4,
+		name = "Conveyor Motor",
+		desc = "How fast the hopper turns monsters into cash",
 		baseCost = 80,
 		growth = 2.25,
-		values = { 2.0, 1.6, 1.3, 1.05, 0.85, 0.7, 0.55, 0.45, 0.35, 0.25 },
-		format = "%.2fs per gloop",
-	},
-	MeteorRate = {
-		order = 3,
-		name = "Meteor Magnet",
-		desc = "Meteors land on your plot more often",
-		baseCost = 120,
-		growth = 2.3,
-		values = { 7.0, 5.8, 4.8, 4.0, 3.3, 2.7, 2.2, 1.8, 1.5, 1.2 },
-		format = "every %.1fs",
-	},
-	Luck = {
-		order = 4,
-		name = "Lucky Antenna",
-		desc = "Rarer gloops fall more often",
-		baseCost = 400,
-		growth = 2.6,
-		values = { 0, 0.15, 0.3, 0.5, 0.75, 1.0, 1.4, 1.9, 2.5 },
-		format = "+%.0f%% luck",
-		percent = true,
-	},
-	Bottler = {
-		order = 5,
-		name = "Goo Bottler",
-		desc = "Bottled goo sells for more",
-		baseCost = 300,
-		growth = 4.0,
-		values = { 1, 1.5, 2.25, 3.4, 5, 7.5 },
-		format = "x%.2f sell value",
+		values = { 1.5, 1.2, 1.0, 0.8, 0.65, 0.5, 0.4, 0.3, 0.22 },
+		format = "%.2fs per monster",
 	},
 }
 
--- Recycle (rebirth): reset upgrades and cash for a permanent cash multiplier.
-Config.REBIRTH_BASE_COST = 250000
-Config.REBIRTH_COST_GROWTH = 3
-Config.REBIRTH_MULT_PER = 0.5 -- +50% cash per rebirth
+-- ===== Skill tree (bought with Research, earned each shift) =====
+-- requires = node ids that must be owned first. Each node is a one-time unlock.
+-- Effects stack by adding up per stat.
+Config.SkillTree = {
+	-- Shift branch
+	overtime1 = { name = "Overtime I", desc = "+20s per shift", cost = 1, requires = {}, stat = "shiftSeconds", amount = 20, col = 1, row = 1 },
+	overtime2 = { name = "Overtime II", desc = "+30s per shift", cost = 3, requires = { "overtime1" }, stat = "shiftSeconds", amount = 30, col = 1, row = 2 },
+	overtime3 = { name = "Overtime III", desc = "+45s per shift", cost = 8, requires = { "overtime2" }, stat = "shiftSeconds", amount = 45, col = 1, row = 3 },
+	-- Vents branch
+	vents1 = { name = "Wider Vents", desc = "Monsters spawn 15% faster", cost = 1, requires = {}, stat = "spawnRate", amount = 0.15, col = 2, row = 1 },
+	vents2 = { name = "Extra Vents", desc = "Monsters spawn 25% faster", cost = 3, requires = { "vents1" }, stat = "spawnRate", amount = 0.25, col = 2, row = 2 },
+	vents3 = { name = "Vent Overdrive", desc = "Monsters spawn 40% faster", cost = 8, requires = { "vents2" }, stat = "spawnRate", amount = 0.4, col = 2, row = 3 },
+	-- Luck branch
+	luck1 = { name = "Goo Sniffer", desc = "+25% luck", cost = 2, requires = {}, stat = "luck", amount = 0.25, col = 3, row = 1 },
+	luck2 = { name = "Rare Radar", desc = "+50% luck", cost = 5, requires = { "luck1" }, stat = "luck", amount = 0.5, col = 3, row = 2 },
+	luck3 = { name = "Void Lure", desc = "+100% luck", cost = 12, requires = { "luck2" }, stat = "luck", amount = 1.0, col = 3, row = 3 },
+	-- Value branch
+	value1 = { name = "Better Bottles", desc = "+25% cash", cost = 2, requires = {}, stat = "cashMult", amount = 0.25, col = 4, row = 1 },
+	value2 = { name = "Fancy Labels", desc = "+50% cash", cost = 5, requires = { "value1" }, stat = "cashMult", amount = 0.5, col = 4, row = 2 },
+	value3 = { name = "Goo Brand", desc = "+100% cash", cost = 12, requires = { "value2" }, stat = "cashMult", amount = 1.0, col = 4, row = 3 },
+	-- Capstone needs one from two branches
+	autoUnload = { name = "Pipe Network", desc = "Your tank empties into the hopper from anywhere", cost = 15, requires = { "overtime3", "vents3" }, stat = "autoUnload", amount = 1, col = 2, row = 4 },
+}
+Config.SKILL_COLUMNS = { "Shift", "Vents", "Luck", "Value" }
+
+-- Research earned at the end of a shift.
+Config.RESEARCH_PER_CAUGHT = 1 / 8
+Config.RESEARCH_PER_RARE = 1 -- extra per monster at or above RARE_ANNOUNCE_INDEX - 1
 
 -- ===== Robux =====
 -- Create these on the Creator Dashboard, then paste the numeric ids here.
 -- An id of 0 means "not set up yet": the shop shows it as Coming soon.
 Config.GamePasses = {
-	DoubleCash = { id = 0, name = "2x Cash", desc = "Every bottle sells for double, forever", price = 199 },
-	AutoVacuum = { id = 0, name = "Auto Vacuum", desc = "Gloops on your plot fly into the hopper by themselves", price = 299 },
-	MegaTank = { id = 0, name = "Mega Tank", desc = "Carry twice as many gloops", price = 99 },
-	LuckyCharm = { id = 0, name = "Lucky Charm", desc = "+100% luck on every meteor", price = 249 },
+	DoubleCash = { id = 0, name = "2x Cash", desc = "Every monster sells for double, forever", price = 199 },
+	AutoVacuum = { id = 0, name = "Hopper Drone", desc = "Every 5s a drone flies your tank to the hopper", price = 299 },
+	MegaTank = { id = 0, name = "Mega Tank", desc = "Carry twice as many monsters", price = 99 },
+	LuckyCharm = { id = 0, name = "Lucky Charm", desc = "+100% luck on every spawn", price = 249 },
+	LongShifts = { id = 0, name = "Double Overtime", desc = "+60s on every shift", price = 149 },
 }
 
 -- Developer products (can be bought again and again).
--- Cash packs scale with the buyer's own income so they stay useful late game.
 Config.Products = {
-	CashSmall = { id = 0, name = "Pile of Cash", desc = "10 minutes of income", kind = "cash", minutes = 10, minimum = 500, price = 25 },
-	CashLarge = { id = 0, name = "Vault of Cash", desc = "1 hour of income", kind = "cash", minutes = 60, minimum = 5000, price = 99 },
-	MeteorStorm = { id = 0, name = "Meteor Storm", desc = "Everyone in the server gets 3x meteors and +50% luck for 5 minutes", kind = "storm", seconds = 300, price = 49 },
+	CashSmall = { id = 0, name = "Pile of Cash", desc = "About 3 shifts of cash", kind = "cash", shifts = 3, minimum = 500, price = 25 },
+	CashLarge = { id = 0, name = "Vault of Cash", desc = "About 15 shifts of cash", kind = "cash", shifts = 15, minimum = 5000, price = 99 },
+	Research = { id = 0, name = "Research Grant", desc = "+5 Research for the skill tree", kind = "research", amount = 5, price = 49 },
+	Frenzy = { id = 0, name = "Monster Frenzy", desc = "Your next 3 shifts: 3x spawns and +50% luck", kind = "frenzy", shifts = 3, price = 49 },
 }
-Config.STORM_RATE_MULT = 3
-Config.STORM_LUCK_BONUS = 0.5
+Config.FRENZY_RATE_MULT = 3
+Config.FRENZY_LUCK_BONUS = 0.5
 
-function Config.upgradeCost(id: string, level: number): number?
-	local u = Config.Upgrades[id]
-	if not u or level >= #u.values - 1 then
+-- ===== Helpers =====
+function Config.equipmentCost(id: string, level: number): number?
+	local e = Config.Equipment[id]
+	if not e or level >= #e.values - 1 then
 		return nil -- maxed
 	end
-	return math.floor(u.baseCost * u.growth ^ level)
+	return math.floor(e.baseCost * e.growth ^ level)
 end
 
-function Config.upgradeValue(id: string, level: number): number
-	local u = Config.Upgrades[id]
-	return u.values[math.clamp(level + 1, 1, #u.values)]
+function Config.equipmentValue(id: string, level: number): number
+	local e = Config.Equipment[id]
+	return e.values[math.clamp(level + 1, 1, #e.values)]
 end
 
-function Config.rebirthCost(rebirths: number): number
-	return math.floor(Config.REBIRTH_BASE_COST * Config.REBIRTH_COST_GROWTH ^ rebirths)
+-- Sum of one stat across the owned skill nodes.
+function Config.skillStat(skills: { [string]: boolean }, stat: string): number
+	local total = 0
+	for id, node in Config.SkillTree do
+		if skills[id] and node.stat == stat then
+			total += node.amount
+		end
+	end
+	return total
+end
+
+function Config.canUnlock(skills: { [string]: boolean }, id: string): boolean
+	local node = Config.SkillTree[id]
+	if not node or skills[id] then
+		return false
+	end
+	for _, req in node.requires do
+		if not skills[req] then
+			return false
+		end
+	end
+	return true
 end
 
 -- Chance table after luck. Luck boosts every non-common weight by (1 + luck * tier/2).
@@ -145,6 +181,11 @@ function Config.formatNumber(n: number): string
 		return tostring(math.floor(n))
 	end
 	return string.format("%.2f%s", n, suffixes[i])
+end
+
+function Config.formatTime(seconds: number): string
+	seconds = math.max(0, math.ceil(seconds))
+	return string.format("%d:%02d", seconds // 60, seconds % 60)
 end
 
 return Config
