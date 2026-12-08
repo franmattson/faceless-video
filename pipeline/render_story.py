@@ -148,6 +148,7 @@ if hasattr(STORYMOD, "shots"):
 else:
     SHOTS = {i: [auto_shot(tg) for tg in st[1]] for i, st in enumerate(STORYMOD.STORY)}
 CROWD_FROM = getattr(STORYMOD, 'CROWD_FROM', 999)
+CROWD_TO = getattr(STORYMOD, 'CROWD_TO', 999)
 OPEN_FROM = getattr(STORYMOD, 'OPEN_FROM', 999)
 segs = TIM["segs"]
 plan = []
@@ -180,7 +181,7 @@ for sid, a, b, (light, num, ca, cb, ta, tb, lens) in plan:
     c = (1.0, 0.9, 0.7) if int(sid[:2]) >= OPEN_FROM else (0.9, 0.12, 0.08)
     curtain_bsdf.inputs["Emission Color"].default_value = (*c, 1); curtain_bsdf.inputs["Base Color"].default_value = (*c, 1)
     for r in crowd:
-        for o in [r] + list(r.children_recursive): o.hide_render = int(sid[:2]) < CROWD_FROM
+        for o in [r] + list(r.children_recursive): o.hide_render = not (CROWD_FROM <= int(sid[:2]) < CROWD_TO)
     keycam(f0, f1, ca, cb, ta, tb, lens)
     sc.frame_start, sc.frame_end = f0, f1
     os.makedirs(f"{OUT}/{sid}", exist_ok=True)
