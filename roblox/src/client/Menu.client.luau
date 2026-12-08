@@ -318,9 +318,7 @@ Remotes.ShiftSummary.OnClientEvent:Connect(function(s)
 		table.insert(lines, ("Lost in your tank: %d (unload before closing!)"):format(s.lost))
 	end
 	summaryText.Text = table.concat(lines, "\n")
-	task.delay(Config.ELEVATOR_SECONDS, function()
-		summary.Visible = true
-	end)
+	summary:SetAttribute("Pending", true) -- shown when we reach the lobby
 end)
 
 local toastHolder = make("Frame", {
@@ -356,10 +354,217 @@ Remotes.Notify.OnClientEvent:Connect(function(text: string, kind: string)
 end)
 
 -- ===================================================================
--- CAMERA: fixed on the elevator doors while in the menu
+-- CAMERA + ELEVATOR CINEMATICS
+-- The server moves the character on the same timeline (Config.Cinematic),
+-- so every teleport happens while the camera is elsewhere or the screen is black.
 -- ===================================================================
-local menuCameraPart = workspace:WaitForChild("GooWorld"):WaitForChild("Lobby"):WaitForChild("MenuCamera") :: BasePart
+local CINE = Config.Cinematic
+local gooWorld = workspace:WaitForChild("GooWorld")
+local lobbyModel = gooWorld:WaitForChild("Lobby")
+local menuCameraPart = lobbyModel:WaitForChild("MenuCamera") :: BasePart
+local doorL = lobbyModel:WaitForChild("ElevatorDoorL") :: BasePart
+local doorR = lobbyModel:WaitForChild("ElevatorDoorR") :: BasePart
+local doorLClosed, doorRClosed = doorL.CFrame, doorR.CFrame
+local lobbyDoorCenter = (doorLClosed.Position + doorRClosed.Position) / 2
+
+-- Camera rig: a base CFrame that can glide between shots, plus shake on top.
+local cinematicOn = false
+local cinematicToken = 0
+local shake = 0
+local camFrom, camTo = CFrame.identity, CFrame.identity
+local camStart, camDuration = 0, 0
+local camEasing = Enum.EasingStyle.Quad
+
+local function cut(cf: CFrame)
+	camFrom, camTo, camDuration = cf, cf, 0
+end
+
+local function glide(to: CFrame, duration: number, easing: Enum.EasingStyle?)
+	camFrom = camera.CFrame
+	camTo = to
+	camStart = os.clock()
+	camDuration = duration
+	camEasing = easing or Enum.EasingStyle.Quad
+end
+
+RunService:BindToRenderStep("GooCinematic", Enum.RenderPriority.Camera.Value + 1, function()
+	if not cinematicOn then
+		return
+	end
+	local base = camTo
+	if camDuration > 0 then
+		local a = math.clamp((os.clock() - camStart) / camDuration, 0, 1)
+		base = camFrom:Lerp(camTo, TweenService:GetValue(a, camEasing, Enum.EasingDirection.InOut))
+	end
+	local offset = CFrame.identity
+	if shake > 0 then
+		local t = os.clock() * 18
+		offset = CFrame.new(math.noise(t, 0.3) * shake, math.noise(0.7, t) * shake, 0)
+			* CFrame.Angles(0, 0, math.noise(t, t) * shake * 0.03)
+	end
+	camera.CFrame = base * offset
+end)
+
+local function slideLobbyDoors(open: boolean, duration: number)
+	local info = TweenInfo.new(duration, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut)
+	TweenService:Create(doorL, info, { CFrame = if open then doorLClosed * CFrame.new(-5.7, 0, 0) else doorLClosed }):Play()
+	TweenService:Create(doorR, info, { CFrame = if open then doorRClosed * CFrame.new(5.7, 0, 0) else doorRClosed }):Play()
+end
+
+local function blackout(on: boolean, duration: number)
+	cover.Visible = true
+	local goal = if on then 0 else 1
+	TweenService:Create(cover, TweenInfo.new(duration), { BackgroundTransparency = goal }):Play()
+	local tween = TweenService:Create(coverLabel, TweenInfo.new(duration), { TextTransparency = goal })
+	tween:Play()
+	if not on then
+		tween.Completed:Once(function()
+			if cover.BackgroundTransparency >= 1 then
+				cover.Visible = false
+			end
+		end)
+	end
+end
+
+-- Floor counter shown on the black screen while the elevator moves.
+local function floorCounter(token: number, floors: { string }, step: number)
+	for _, floor in floors do
+		if cinematicToken ~= token then
+			return
+		end
+		coverLabel.Text = floor
+		coverLabel.TextTransparency = 0
+		task.wait(step)
+	end
+end
+
+local function myFactoryAnchor(): CFrame?
+	local index = player:GetAttribute("FactoryIndex")
+	local factory = index and gooWorld:FindFirstChild("Factory" .. index)
+	local anchor = factory and factory:FindFirstChild("CamAnchor") :: BasePart?
+	return anchor and anchor.CFrame
+end
+
+-- Shots relative to the factory elevator mouth (+Z is into the elevator).
+local function elevatorShot(anchor: CFrame): CFrame
+	return CFrame.lookAt((anchor * CFrame.new(0, 7, 13.5)).Position, (anchor * CFrame.new(0, 4, -15)).Position)
+end
+local function revealShot(anchor: CFrame): CFrame
+	return CFrame.lookAt((anchor * CFrame.new(0, 16, -4)).Position, (anchor * CFrame.new(0, 0, -55)).Position)
+end
+local function lobbyDoorShot(): CFrame
+	return CFrame.lookAt(lobbyDoorCenter + Vector3.new(0, 1, 7), lobbyDoorCenter + Vector3.new(0, 0.5, -5))
+end
+
+local function startCinematic(): number
+	cinematicToken += 1
+	cinematicOn = true
+	camera.CameraType = Enum.CameraType.Scriptable
+	cut(camera.CFrame)
+	return cinematicToken
+end
+
+local function stopCinematic()
+	cinematicToken += 1
+	cinematicOn = false
+	shake = 0
+	if cover.Visible then
+		blackout(false, 0.3)
+	end
+end
+
+-- Lobby -> factory floor.
+local function playDescend()
+	local token = startCinematic()
+	local function alive()
+		return cinematicToken == token
+	end
+	cut(menuCameraPart.CFrame)
+	slideLobbyDoors(true, 1.1)
+	glide(lobbyDoorShot(), 1.6, Enum.EasingStyle.Sine)
+	task.wait(1.4)
+	if not alive() then return end
+	coverLabel.Text = ""
+	blackout(true, 0.4)
+	task.wait(0.4)
+	if not alive() then return end
+	slideLobbyDoors(false, 0.01)
+	shake = 0.25
+	floorCounter(token, { "LOBBY", "B1", "B2", "B3" }, 0.45)
+	if not alive() then return end
+
+	local anchor = myFactoryAnchor()
+	if anchor then
+		cut(elevatorShot(anchor))
+	end
+	coverLabel.Text = "FACTORY FLOOR"
+	blackout(false, 0.5)
+	shake = 0.12
+	-- Wait for the door to open (server does it at DOOR_OPEN_AT).
+	task.wait(math.max(0, CINE.DOOR_OPEN_AT - (1.8 + 0.45 * 4)))
+	if not alive() then return end
+	shake = 0.05
+	if anchor then
+		task.wait(0.5)
+		if not alive() then return end
+		glide(revealShot(anchor), 1.2, Enum.EasingStyle.Sine)
+		task.wait(1.1)
+		if not alive() then return end
+		local character = player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if root then
+			local behind = root.CFrame * CFrame.new(0, 4, 11)
+			glide(CFrame.lookAt(behind.Position, root.Position + Vector3.new(0, 1.5, 0)), 0.5)
+		end
+	end
+	shake = 0
+end
+
+-- Factory floor -> lobby.
+local function playAscend()
+	local token = startCinematic()
+	local function alive()
+		return cinematicToken == token
+	end
+	shake = 0.3
+	coverLabel.Text = "SHIFT OVER"
+	blackout(true, 0.35)
+	task.wait(CINE.TELEPORT_AT + 0.1)
+	if not alive() then return end
+
+	local anchor = myFactoryAnchor()
+	if anchor then
+		cut(elevatorShot(anchor))
+	end
+	shake = 0.08
+	blackout(false, 0.35)
+	-- Door slides shut in front of us (server, at DOOR_CLOSE_AT).
+	task.wait(1.7)
+	if not alive() then return end
+	coverLabel.Text = ""
+	blackout(true, 0.35)
+	task.wait(0.35)
+	if not alive() then return end
+	shake = 0.25
+	floorCounter(token, { "B3", "B2", "B1", "LOBBY" }, 0.4)
+	if not alive() then return end
+
+	-- Arrive: doors open on the lobby, then the camera pulls back to the menu view.
+	shake = 0
+	slideLobbyDoors(true, 0.01)
+	cut(lobbyDoorShot())
+	blackout(false, 0.4)
+	glide(menuCameraPart.CFrame, 1.7, Enum.EasingStyle.Sine)
+	task.wait(0.9)
+	if not alive() then return end
+	slideLobbyDoors(false, 1.0)
+end
+
 local function applyCamera(phase: string)
+	if phase == "descending" or phase == "ascending" then
+		return -- the cinematic owns the camera
+	end
+	stopCinematic()
 	if phase == "lobby" then
 		camera.CameraType = Enum.CameraType.Scriptable
 		camera.CFrame = menuCameraPart.CFrame
@@ -379,22 +584,6 @@ player.CharacterAdded:Connect(function()
 	end)
 end)
 
-local function fadeCover(show: boolean, text: string)
-	coverLabel.Text = text
-	if show then
-		cover.Visible = true
-	end
-	local goal = if show then 0 else 1
-	TweenService:Create(cover, TweenInfo.new(0.4), { BackgroundTransparency = goal }):Play()
-	local tween = TweenService:Create(coverLabel, TweenInfo.new(0.4), { TextTransparency = goal })
-	tween:Play()
-	if not show then
-		tween.Completed:Once(function()
-			cover.Visible = false
-		end)
-	end
-end
-
 -- ===================================================================
 -- RENDER
 -- ===================================================================
@@ -403,13 +592,15 @@ local function onPhaseChanged(phase: string)
 	menu.Visible = phase == "lobby"
 	hud.Visible = phase == "shift" or phase == "closing"
 	if phase == "descending" then
-		fadeCover(true, "Going down to the factory floor...")
+		task.spawn(playDescend)
 	elseif phase == "ascending" then
-		fadeCover(true, "Factory closed. Heading back up...")
-	elseif cover.Visible then
-		fadeCover(false, coverLabel.Text)
+		task.spawn(playAscend)
 	end
 	applyCamera(phase)
+	if phase == "lobby" and summary:GetAttribute("Pending") then
+		summary:SetAttribute("Pending", nil)
+		summary.Visible = true
+	end
 end
 
 local function render()

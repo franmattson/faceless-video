@@ -3,6 +3,7 @@
 -- No free models are used anywhere, so there is nothing hidden to audit.
 
 local Lighting = game:GetService("Lighting")
+local TweenService = game:GetService("TweenService")
 
 local Config = require(game.ReplicatedStorage.Shared.Config)
 
@@ -10,6 +11,8 @@ local World = {}
 
 export type Factory = {
 	index: number,
+	doorClosed: CFrame,
+	leaderboard: Frame,
 	model: Model,
 	origin: CFrame,
 	elevatorSpawn: CFrame,
@@ -134,7 +137,11 @@ local function buildLobby(root: Folder): Lobby
 
 	-- Elevator doors on the north wall: the way down to the factory.
 	local doorZ = -size.Z / 2 + 0.6
-	part({ Name = "ElevatorFrame", Size = Vector3.new(14, 13, 0.8), CFrame = origin * CFrame.new(0, 6.5, doorZ), Color = HAZARD, Material = Enum.Material.Metal, Parent = model })
+	-- A frame around the doors, and a lit cabin behind them that shows when they open.
+	part({ Name = "ElevatorFrameL", Size = Vector3.new(1, 13, 0.8), CFrame = origin * CFrame.new(-6.5, 6.5, doorZ), Color = HAZARD, Material = Enum.Material.Metal, Parent = model })
+	part({ Name = "ElevatorFrameR", Size = Vector3.new(1, 13, 0.8), CFrame = origin * CFrame.new(6.5, 6.5, doorZ), Color = HAZARD, Material = Enum.Material.Metal, Parent = model })
+	part({ Name = "ElevatorFrameTop", Size = Vector3.new(14, 1.5, 0.8), CFrame = origin * CFrame.new(0, 12.25, doorZ), Color = HAZARD, Material = Enum.Material.Metal, Parent = model })
+	part({ Name = "ElevatorInside", Size = Vector3.new(12, 11.5, 0.2), CFrame = origin * CFrame.new(0, 5.75, doorZ - 0.1), Color = Color3.fromRGB(95, 80, 55), Material = Enum.Material.Neon, Parent = model })
 	part({ Name = "ElevatorDoorL", Size = Vector3.new(5.8, 11.5, 0.6), CFrame = origin * CFrame.new(-2.95, 5.75, doorZ + 0.5), Color = Color3.fromRGB(170, 175, 185), Material = Enum.Material.DiamondPlate, Parent = model })
 	part({ Name = "ElevatorDoorR", Size = Vector3.new(5.8, 11.5, 0.6), CFrame = origin * CFrame.new(2.95, 5.75, doorZ + 0.5), Color = Color3.fromRGB(170, 175, 185), Material = Enum.Material.DiamondPlate, Parent = model })
 	local sign = part({ Name = "ElevatorSign", Size = Vector3.new(14, 2.5, 0.4), CFrame = origin * CFrame.new(0, 14.5, doorZ + 0.3), Color = DARK, Material = Enum.Material.Neon, Parent = model })
@@ -215,6 +222,9 @@ local function buildFactory(root: Folder, index: number): Factory
 		Parent = model,
 	})
 
+	-- Marks the elevator mouth so client cinematics can place the camera.
+	part({ Name = "CamAnchor", Size = Vector3.one, Transparency = 1, CanCollide = false, CanQuery = false, CFrame = origin * CFrame.new(0, 0, zS), Parent = model })
+
 	-- Hopper, unload pad and conveyor along the north wall.
 	local zN = -sz / 2
 	local hopper = part({
@@ -240,6 +250,26 @@ local function buildFactory(root: Folder, index: number): Factory
 	part({ Name = "Conveyor", Size = Vector3.new(56, 1, 5), CFrame = origin * CFrame.new(-3, 1.4, zN + 8), Color = DARK, Material = Enum.Material.DiamondPlate, Parent = model })
 	local press = part({ Name = "BottlingPress", Size = Vector3.new(14, 12, 12), CFrame = origin * CFrame.new(32, 6, zN + 8), Color = Color3.fromRGB(170, 70, 60), Material = Enum.Material.Metal, Parent = model })
 	billboard(press, "BOTTLING PRESS", UDim2.fromOffset(220, 40), 8, Color3.fromRGB(255, 230, 150))
+
+	-- Global leaderboard on the north wall, left of the hopper.
+	local board = part({
+		Name = "Leaderboard",
+		Size = Vector3.new(13, 15, 0.6),
+		CFrame = origin * CFrame.new(-47.5, 9, zN + 0.4),
+		Color = DARK,
+		Material = Enum.Material.Metal,
+		Parent = model,
+	})
+	local boardGui = Instance.new("SurfaceGui")
+	boardGui.Face = Enum.NormalId.Back
+	boardGui.CanvasSize = Vector2.new(520, 600)
+	boardGui.LightInfluence = 0
+	boardGui.Parent = board
+	local boardFrame = Instance.new("Frame")
+	boardFrame.Size = UDim2.fromScale(1, 1)
+	boardFrame.BackgroundColor3 = Color3.fromRGB(20, 18, 30)
+	boardFrame.Parent = boardGui
+	part({ Name = "LeaderboardFrame", Size = Vector3.new(14, 16, 0.4), CFrame = origin * CFrame.new(-47.5, 9, zN + 0.1), Color = HAZARD, Material = Enum.Material.Metal, Parent = model })
 
 	-- Vents along the east and west walls: monsters crawl out of these.
 	local vents = {}
@@ -278,6 +308,8 @@ local function buildFactory(root: Folder, index: number): Factory
 
 	return {
 		index = index,
+		doorClosed = door.CFrame,
+		leaderboard = boardFrame,
 		model = model,
 		origin = origin,
 		elevatorSpawn = origin * CFrame.new(0, 3, zS + 2 + alcoveDepth / 2 + 2) * CFrame.Angles(0, 0, 0),
@@ -293,9 +325,14 @@ local function buildFactory(root: Folder, index: number): Factory
 	}
 end
 
-function World.setDoor(factory: Factory, open: boolean)
-	factory.elevatorDoor.Transparency = if open then 1 else 0
-	factory.elevatorDoor.CanCollide = not open
+-- The elevator door slides sideways into the wall.
+function World.setDoor(factory: Factory, open: boolean, instant: boolean?)
+	local goal = if open then factory.doorClosed * CFrame.new(12, 0, 0) else factory.doorClosed
+	if instant then
+		factory.elevatorDoor.CFrame = goal
+	else
+		TweenService:Create(factory.elevatorDoor, TweenInfo.new(1.1, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut), { CFrame = goal }):Play()
+	end
 end
 
 function World.setVents(factory: Factory, on: boolean)

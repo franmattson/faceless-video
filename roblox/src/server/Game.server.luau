@@ -10,6 +10,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local PlayerData = require(script.Parent.PlayerData)
 local Monetization = require(script.Parent.Monetization)
 local World = require(script.Parent.World)
+local Leaderboard = require(script.Parent.Leaderboard)
 
 -- ===== Remotes =====
 local remotes = Instance.new("Folder")
@@ -29,6 +30,14 @@ local UnlockSkillEvent = remote("UnlockSkill")
 remotes.Parent = ReplicatedStorage
 
 local lobby, factories = World.build()
+do
+	local boards = {}
+	for _, factory in factories do
+		table.insert(boards, factory.leaderboard)
+	end
+	Leaderboard.start(boards)
+end
+local CINE = Config.Cinematic
 
 type Monster = {
 	part: BasePart,
@@ -451,12 +460,11 @@ local function endShift(player: Player, s: Session)
 	if not factory then
 		return
 	end
-	-- Lights out: back into the elevator. Whatever is still in the tank is lost;
+	local id = s.shiftId
+	-- The factory shuts. Whatever is still in the tank is lost;
 	-- whatever made it into the hopper gets sold.
-	setPhase(player, s, "ascending", Config.ELEVATOR_SECONDS)
-	World.setDoor(factory, false)
+	setPhase(player, s, "ascending", CINE.ASCEND)
 	setWalkSpeed(player, 0)
-	moveTo(player, factory.elevatorSpawn)
 	clearMonsters(s)
 	s.shiftLost += #s.carried
 	table.clear(s.carried)
@@ -486,12 +494,31 @@ local function endShift(player: Player, s: Session)
 		best = if s.shiftBest > 0 then Config.Gloops[s.shiftBest].name else "None",
 		research = research,
 	})
-	local id = s.shiftId
-	task.delay(Config.ELEVATOR_SECONDS, function()
-		if sessions[player] == s and s.shiftId == id then
+	Leaderboard.onShiftEnd(player)
+
+	-- Ride up, in step with the client cinematic.
+	local function still(): boolean
+		return sessions[player] == s and s.shiftId == id
+	end
+	task.delay(CINE.TELEPORT_AT, function()
+		if still() then
+			moveTo(player, factory.elevatorSpawn)
+		end
+	end)
+	task.delay(CINE.DOOR_CLOSE_AT, function()
+		if still() then
+			World.setDoor(factory, false)
+		end
+	end)
+	task.delay(CINE.LOBBY_AT, function()
+		if still() then
+			moveTo(player, lobby.spawnCFrame)
+		end
+	end)
+	task.delay(CINE.ASCEND, function()
+		if still() then
 			setPhase(player, s, "lobby", 0)
 			setWalkSpeed(player, 16)
-			moveTo(player, lobby.spawnCFrame)
 			task.spawn(PlayerData.save, player)
 		end
 	end)
@@ -509,21 +536,26 @@ local function runShift(player: Player, s: Session)
 	table.clear(s.queue)
 	clearMonsters(s)
 
-	-- Ride down.
-	setPhase(player, s, "descending", Config.ELEVATOR_SECONDS)
-	World.setDoor(factory, false)
+	-- Ride down, in step with the client cinematic. The camera is still in the
+	-- lobby at first, so moving the character now is never seen.
+	setPhase(player, s, "descending", CINE.DESCEND)
+	World.setDoor(factory, false, true)
 	World.setVents(factory, true)
 	setWalkSpeed(player, 0)
 	moveTo(player, factory.elevatorSpawn)
-	task.wait(Config.ELEVATOR_SECONDS)
+	task.wait(CINE.DOOR_OPEN_AT)
+	if sessions[player] ~= s or s.shiftId ~= id then
+		return
+	end
+	World.setDoor(factory, true)
+	task.wait(CINE.DESCEND - CINE.DOOR_OPEN_AT)
 	if sessions[player] ~= s or s.shiftId ~= id then
 		return
 	end
 
-	-- Doors open: the shift starts.
+	-- The shift starts.
 	setPhase(player, s, "shift", shiftSeconds(player))
 	local shiftEnds = s.phaseEndsAt
-	World.setDoor(factory, true)
 	setWalkSpeed(player, equip(player, "Boots"))
 	notify(player, "Shift started! Catch monsters and unload them before the factory closes.", "info")
 
@@ -597,7 +629,7 @@ local function releaseFactory(player: Player)
 		if owner == player then
 			factoryOwner[i] = nil
 			factories[i].monsterFolder:ClearAllChildren()
-			World.setDoor(factories[i], false)
+			World.setDoor(factories[i], false, true)
 		end
 	end
 end
@@ -616,8 +648,10 @@ local function onPlayerAdded(player: Player)
 	cash.Parent = leaderstats
 	leaderstats.Parent = player
 
+	local factory = claimFactory(player)
+	player:SetAttribute("FactoryIndex", if factory then factory.index else nil)
 	local s: Session = {
-		factory = claimFactory(player),
+		factory = factory,
 		phase = "lobby",
 		phaseEndsAt = 0,
 		carried = {},
@@ -706,6 +740,7 @@ GoToFactoryEvent.OnServerEvent:Connect(function(player)
 			notify(player, "Every factory floor is busy. Try another server!", "warn")
 			return
 		end
+		player:SetAttribute("FactoryIndex", s.factory.index)
 	end
 	task.spawn(runShift, player, s)
 end)

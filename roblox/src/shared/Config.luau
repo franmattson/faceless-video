@@ -13,7 +13,21 @@ Config.STARTING_CASH = 0
 Config.MAX_FACTORIES = 8 -- one private factory floor per player
 Config.BASE_SHIFT_SECONDS = 90
 Config.CLOSING_WARNING_SECONDS = 10 -- vents stop this long before the shift ends
-Config.ELEVATOR_SECONDS = 3 -- ride time each way
+-- Elevator cinematics. The server and the client camera both follow these
+-- timings (seconds from the start of each ride).
+Config.Cinematic = {
+	DESCEND = 7.5, -- lobby doors open, ride down, factory doors open, camera reveal
+	DOOR_OPEN_AT = 5.4, -- factory elevator door slides open
+	ASCEND = 6.5, -- doors shut, ride up, arrive back in the lobby
+	TELEPORT_AT = 0.5, -- moved into the elevator (hidden by a fade)
+	DOOR_CLOSE_AT = 0.9,
+	LOBBY_AT = 4.3, -- moved back to the lobby
+}
+
+-- Global leaderboard (all-time cash earned) by the hopper.
+Config.LEADERBOARD_STORE = "MeteorGooFactory_TotalEarned_v1"
+Config.LEADERBOARD_SIZE = 10
+Config.LEADERBOARD_REFRESH = 60
 Config.BASE_SPAWN_INTERVAL = 2.2 -- seconds between monsters at the start
 Config.MAX_MONSTERS = 30
 Config.MONSTER_SPEED = 6

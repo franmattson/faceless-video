@@ -7,11 +7,13 @@ Every name, creature and building here is our own. The whole map is built from c
 ## The game loop
 
 1. **Lobby menu.** You spawn into the break room with the menu open: Equipment, Skill Tree and Shop tabs, plus a big **Go to Factory** button.
-2. **Elevator down.** A 3 second ride, then the doors open onto your private factory floor. It is fully enclosed, with no sky.
+2. **Elevator down.** A short cinematic: the lobby doors slide open, the screen goes dark with a floor counter (B1, B2, B3), the factory elevator doors slide open, and the camera swoops out over your private factory floor before handing control back. The floor is fully enclosed, with no sky.
 3. **Shift.** The timer starts (90s base). Monsters crawl out of 6 wall vents and scurry around, running away when you get close. Get within your vacuum reach to suck them into your tank.
 4. **Unload.** Stand on the green pad by the hopper. The conveyor turns each monster into cash.
 5. **Closing.** 10 seconds before the end, the vents shut and an alarm warns you. Anything still in your tank when the timer ends is lost. Anything in the hopper still gets sold.
-6. **Elevator up.** You land back in the lobby with a shift summary: cash, catches, best catch, and Research earned.
+6. **Elevator up.** Another cinematic: the doors shut on the factory, the floor counter climbs back to the lobby, and the camera pulls back to the menu with a shift summary: cash, catches, best catch, and Research earned.
+
+**Global leaderboard.** A board next to every hopper shows the top 10 players by all-time cash earned, across all servers. Before the game is published it shows the players in the current server instead.
 
 **Equipment** (bought with Cash, 6 to 10 levels each): Goo Tank (capacity), Vacuum Nozzle (reach), Grip Boots (speed), Conveyor Motor (processing speed).
 
@@ -68,6 +70,7 @@ roblox/
   src/server/World.luau      Builds the sealed lobby and 8 factory floors
   src/server/PlayerData.luau Saving and loading (DataStore)
   src/server/Monetization.luau Game passes and developer products
+  src/server/Leaderboard.luau Global top 10 board (OrderedDataStore)
   src/client/Menu.client.luau Lobby menu, skill tree, shop, shift HUD, summary
 ```
 
@@ -78,7 +81,7 @@ roblox/
 **Option B, by hand.** In a new Baseplate place, create these and paste the file contents in:
 
 - `ReplicatedStorage > Shared` (Folder) with a ModuleScript `Config`
-- `ServerScriptService > Server` (Folder) with a Script `Game` and ModuleScripts `World`, `PlayerData`, `Monetization`
+- `ServerScriptService > Server` (Folder) with a Script `Game` and ModuleScripts `World`, `PlayerData`, `Monetization`, `Leaderboard`
 - `StarterPlayer > StarterPlayerScripts > Client` (Folder) with a LocalScript `Menu`
 
 Then:
