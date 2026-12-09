@@ -79,6 +79,23 @@ local menu = make("Frame", {
 	Parent = gui,
 })
 
+-- Fit the fixed-size menu on small screens (phones, Studio's play window):
+-- shrink everything with a UIScale, and grow the frame by the same factor so
+-- it still covers the whole screen.
+local DESIGN_SIZE = Vector2.new(1060, 720)
+local function fitToScreen(frame: Frame)
+	local scale = make("UIScale", { Parent = frame })
+	local function update()
+		local view = camera.ViewportSize
+		local s = math.clamp(math.min(view.X / DESIGN_SIZE.X, view.Y / DESIGN_SIZE.Y), 0.35, 1)
+		scale.Scale = s
+		frame.Size = UDim2.fromScale(1 / s, 1 / s)
+	end
+	camera:GetPropertyChangedSignal("ViewportSize"):Connect(update)
+	update()
+end
+fitToScreen(menu)
+
 label({ Size = UDim2.new(1, 0, 0, 60), Position = UDim2.new(0, 0, 0, 18), Text = "METEOR GOO FACTORY", TextColor3 = GREEN, Parent = menu })
 local walletLabel = label({ Size = UDim2.new(1, 0, 0, 32), Position = UDim2.new(0, 0, 0, 80), Text = "", TextColor3 = GOLD, Parent = menu })
 
@@ -256,8 +273,11 @@ for id, node in Config.SkillTree do
 			local ax, ay = a.X.Scale * size.X, a.Y.Scale * size.Y
 			local bx, by = b.X.Scale * size.X, b.Y.Scale * size.Y
 			local length = math.sqrt((bx - ax) ^ 2 + (by - ay) ^ 2)
-			line.Size = UDim2.fromOffset(length, 4)
-			line.Position = UDim2.fromOffset((ax + bx) / 2, (ay + by) / 2)
+			-- AbsoluteSize is after the menu's UIScale; offsets get scaled again, so undo it.
+			local uiScale = menu:FindFirstChildOfClass("UIScale")
+			local k = if uiScale then uiScale.Scale else 1
+			line.Size = UDim2.fromOffset(length / k, 4)
+			line.Position = UDim2.fromScale((a.X.Scale + b.X.Scale) / 2, (a.Y.Scale + b.Y.Scale) / 2)
 			line.Rotation = math.deg(math.atan2(by - ay, bx - ax))
 		end
 		tree:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout)
@@ -418,6 +438,7 @@ end)
 -- SHIFT HUD
 -- ===================================================================
 local hud = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Visible = false, Parent = gui })
+fitToScreen(hud)
 local timerLabel = label({ Size = UDim2.new(0, 300, 0, 70), Position = UDim2.new(0.5, -150, 0, 40), Text = "1:30", Parent = hud })
 local phaseLabel = label({ Size = UDim2.new(0, 400, 0, 26), Position = UDim2.new(0.5, -200, 0, 110), Text = "", TextColor3 = Color3.fromRGB(255, 120, 80), Parent = hud })
 local statsBar = make("Frame", {
@@ -953,9 +974,124 @@ end
 
 rerender = render
 
+-- ===================================================================
+-- WELCOME / HOW TO PLAY
+-- ===================================================================
+local WELCOME_TEXT = {
+	{ "THE JOB", GREEN, {
+		"A meteor smashed into the factory and goo monsters are crawling out of the vents. Catch them and sell them!",
+		"Press GO TO FACTORY to ride the elevator down and start a timed shift.",
+		"Hit monsters with your weapon (click or tap) until they're KNOCKED OUT. Your vacuum only picks up knocked-out monsters, so walk up to them fast. They wake up after " .. Config.KO_SECONDS .. " seconds!",
+		"Unload your tank on the green pad by the hopper to sell what you caught. Anything still in your tank when the factory closes is LOST.",
+		"Done early? Use the End Shift button by the elevator.",
+	} },
+	{ "GET STRONGER", GOLD, {
+		"EQUIPMENT: bigger tank, longer vacuum reach, faster boots and a faster conveyor.",
+		"WEAPONS: from Fists to the RPG. Every weapon has limited ammo each shift. When it runs out you switch to the next one, so keep backups. Buy +AMMO upgrades to carry more.",
+		"SKILL TREE: spend Research on permanent perks. You earn Research from shifts, rare catches, bosses, and the first time you catch each monster in your Goo-dex.",
+		"PRESTIGE: reset your cash and gear to unlock a deeper floor. Every floor looks different, has its own special monster, and pays more.",
+	} },
+	{ "WATCH OUT FOR", Color3.fromRGB(255, 110, 90), {
+		"RARE MONSTERS glow through walls and sparkle. Chase them down for big cash!",
+		"BOSS FIGHTS: sometimes a GIANT monster breaks out mid-shift. It chases and stomps you. Beat it in " .. Config.Boss.ESCAPE_SECONDS .. " seconds for a huge payout and a pile of minis to vacuum up.",
+		"GOO FRENZY: a surprise burst of triple spawns for " .. Config.RandomFrenzy.SECONDS .. " seconds.",
+		"SHIFT EVENTS: Double Rares, Stampede, Gold Rush, and BLACKOUT, where the lights die and you hunt with a flashlight.",
+	} },
+	{ "TIPS", BLUE, {
+		"Get to the hopper before the timer runs out.",
+		"Fill your Goo-dex: every new monster you catch gives bonus Research.",
+		"Climb the global leaderboard next to the hopper.",
+		"Check the SHOP tab for boosts like 2x Cash and the Goo Roomba.",
+	} },
+}
+
+local welcome = make("Frame", {
+	Size = UDim2.fromScale(1, 1),
+	BackgroundColor3 = Color3.new(0, 0, 0),
+	BackgroundTransparency = 0.35,
+	Visible = false,
+	ZIndex = 40,
+	Parent = gui,
+})
+fitToScreen(welcome)
+local welcomePanel = make("Frame", {
+	Size = UDim2.new(0, 720, 0, 620),
+	Position = UDim2.new(0.5, -360, 0.5, -310),
+	BackgroundColor3 = PANEL,
+	ZIndex = 41,
+	Parent = welcome,
+}, { corner(18), make("UIStroke", { Color = GREEN, Thickness = 3 }) })
+label({ Size = UDim2.new(1, 0, 0, 50), Position = UDim2.new(0, 0, 0, 14), Text = "WELCOME TO METEOR GOO FACTORY!", TextColor3 = GREEN, ZIndex = 42, Parent = welcomePanel })
+local welcomeScroll = make("ScrollingFrame", {
+	Size = UDim2.new(1, -40, 1, -150),
+	Position = UDim2.new(0, 20, 0, 72),
+	BackgroundTransparency = 1,
+	BorderSizePixel = 0,
+	ScrollBarThickness = 8,
+	ScrollBarImageColor3 = GREEN,
+	AutomaticCanvasSize = Enum.AutomaticSize.Y,
+	CanvasSize = UDim2.new(),
+	ZIndex = 42,
+	Parent = welcomePanel,
+}, { make("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }) })
+local order = 0
+for _, section in WELCOME_TEXT do
+	order += 1
+	label({ Size = UDim2.new(1, -12, 0, 32), Text = section[1], TextColor3 = section[2], TextXAlignment = Enum.TextXAlignment.Left, LayoutOrder = order, ZIndex = 43, Parent = welcomeScroll })
+	for _, line in section[3] do
+		order += 1
+		label({
+			Size = UDim2.new(1, -12, 0, 0),
+			AutomaticSize = Enum.AutomaticSize.Y,
+			TextScaled = false,
+			TextSize = 19,
+			TextWrapped = true,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			Text = "•  " .. line,
+			TextColor3 = Color3.fromRGB(230, 225, 245),
+			LayoutOrder = order,
+			ZIndex = 43,
+			Parent = welcomeScroll,
+		})
+	end
+	order += 1
+	make("Frame", { Size = UDim2.new(1, 0, 0, 8), BackgroundTransparency = 1, LayoutOrder = order, Parent = welcomeScroll })
+end
+local welcomeOk = button({
+	Size = UDim2.new(0, 260, 0, 56),
+	Position = UDim2.new(0.5, -130, 1, -70),
+	BackgroundColor3 = GREEN,
+	TextColor3 = BG,
+	Text = "LET'S GO!",
+	ZIndex = 42,
+	Parent = welcomePanel,
+})
+welcomeOk.MouseButton1Click:Connect(function()
+	welcome.Visible = false
+end)
+local helpButton = button({
+	Size = UDim2.new(0, 150, 0, 40),
+	Position = UDim2.new(0, 16, 0, 22),
+	BackgroundColor3 = CARD,
+	Text = "HOW TO PLAY",
+	Parent = menu,
+})
+helpButton.MouseButton1Click:Connect(function()
+	welcomeScroll.CanvasPosition = Vector2.zero
+	welcome.Visible = true
+end)
+
+local welcomeShown = false
 Remotes.State.OnClientEvent:Connect(function(newState)
 	state = newState
 	render()
+	-- New players get the welcome screen once per visit until their first shift.
+	if not welcomeShown then
+		welcomeShown = true
+		if state.shifts == 0 and state.phase == "lobby" then
+			welcome.Visible = true
+		end
+	end
 end)
 
 -- Live shift timer.
