@@ -58,7 +58,7 @@ local function eyes(root: BasePart, s: number, count: number, spread: number, he
 	for i, x in positions do
 		local y = height + (if count == 3 and i == 2 then eyeSize * 0.6 else 0)
 		local eyeCF = root.CFrame * CFrame.new(x * s, y * s, -forward * s)
-		newPart(root, Enum.PartType.Ball, Vector3.one * eyeSize * s, eyeCF, WHITE)
+		newPart(root, Enum.PartType.Ball, Vector3.one * eyeSize * s, eyeCF, WHITE).Name = "Eye" -- glows in a Blackout
 		newPart(root, Enum.PartType.Ball, Vector3.one * eyeSize * 0.5 * s, eyeCF * CFrame.new(0, 0, -eyeSize * 0.32 * s), BLACK)
 	end
 end

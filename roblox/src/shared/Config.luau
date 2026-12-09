@@ -273,6 +273,7 @@ Config.Modifiers = {
 	{ id = "DoubleRares", name = "DOUBLE RARES", desc = "+100% luck this shift" },
 	{ id = "Stampede", name = "STAMPEDE", desc = "Monsters spawn faster and run faster" },
 	{ id = "GoldRush", name = "GOLD RUSH", desc = "Everything sells for 1.5x this shift" },
+	{ id = "Blackout", name = "BLACKOUT", desc = "The power's out! Use your flashlight. Everything sells for 1.5x" },
 }
 
 -- ===== Helpers =====

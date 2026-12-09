@@ -854,7 +854,7 @@ local function defeatBoss(player: Player, s: Session, m: Monster)
 	local info = Config.Gloops[m.species]
 	local pos = m.part.Position
 	removeMonster(s, m)
-	local cash = math.floor(info.value * Config.Boss.CASH_MULT * cashMultiplier(player) * (if s.modifier == "GoldRush" then 1.5 else 1))
+	local cash = math.floor(info.value * Config.Boss.CASH_MULT * cashMultiplier(player) * (if s.modifier == "GoldRush" or s.modifier == "Blackout" then 1.5 else 1))
 	local research = Config.Boss.RESEARCH + s.floor
 	s.shiftEarned += cash
 	PlayerData.addCash(player, cash)
@@ -1066,7 +1066,7 @@ end
 
 local function sell(player: Player, s: Session, species: number)
 	local value = Config.Gloops[species].value * cashMultiplier(player)
-	if s.modifier == "GoldRush" then
+	if s.modifier == "GoldRush" or s.modifier == "Blackout" then
 		value *= 1.5
 	end
 	s.shiftEarned += value
@@ -1154,6 +1154,7 @@ local function endShift(player: Player, s: Session)
 	})
 	s.modifier = nil
 	s.frenzyUntil = 0
+	player:SetAttribute("Blackout", false)
 	markDirty(player)
 	Leaderboard.onShiftEnd(player)
 
@@ -1247,7 +1248,9 @@ local function runShift(player: Player, s: Session)
 	if math.random() < Config.MODIFIER_CHANCE then
 		local mod = Config.Modifiers[math.random(1, #Config.Modifiers)]
 		s.modifier = mod.id
-		task.delay(1.5, function()
+		-- Blackout kills the lights the moment you step off the elevator (client side).
+		player:SetAttribute("Blackout", mod.id == "Blackout")
+		task.delay(if mod.id == "Blackout" then 0 else 1.5, function()
 			if sessions[player] == s and s.shiftId == id then
 				notify(player, ("SHIFT EVENT: %s! %s"):format(mod.name, mod.desc), "rare")
 			end

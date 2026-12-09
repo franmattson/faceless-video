@@ -147,4 +147,4 @@ All tunable in `Config.Boss`, `Config.RandomFrenzy` and `Config.Modifiers`.
 
 - **Boss**: about 1 in 8 shifts (never in a player's first 5 shifts, never two shifts in a row), a giant version of the floor's signature monster breaks out mid-shift. It chases you and stomps (a short slow-down), has a big health bar, and escapes after 75s. Beating it pays 40x the signature monster's value, 2 + floor Research, and it bursts into 5 knocked-out minis to vacuum up.
 - **Goo Frenzy**: about 1 in 3 shifts, 20 seconds of triple spawns and extra luck.
-- **Shift modifiers**: about 1 in 3 shifts gets one of Double Rares (+100% luck), Stampede (faster spawns and monsters) or Gold Rush (1.5x sell value).
+- **Shift modifiers**: about 1 in 3 shifts gets one of Double Rares (+100% luck), Stampede (faster spawns and monsters), Gold Rush (1.5x sell value) or Blackout (factory lights die the moment you step off the elevator, a red BLACKOUT banner flashes, you get a flashlight that aims at your mouse or last tap, monster eyes glow, and everything sells for 1.5x).
