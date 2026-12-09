@@ -91,20 +91,6 @@ MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player, passI
 	end
 end)
 
--- Studio-only testing: pretend this player owns every game pass.
-function Monetization.devGrantAllPasses(player: Player)
-	if not game:GetService("RunService"):IsStudio() or not owned[player] then
-		return
-	end
-	for passKey in Config.GamePasses do
-		if not owned[player][passKey] then
-			owned[player][passKey] = true
-			passOwned(player, passKey)
-		end
-	end
-	PlayerData.changed(player)
-end
-
 local function grantProduct(player: Player, productKey: string): boolean
 	local product = Config.Products[productKey]
 	local data = PlayerData.get(player)

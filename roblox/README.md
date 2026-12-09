@@ -139,6 +139,4 @@ Then:
 3. Paste each numeric id into `Config.GamePasses` / `Config.Products` in `Config.luau`. Items with id 0 show as "Coming soon".
 4. Test purchases in Studio are free and do not charge Robux.
 
-Testing shortcuts (red buttons, Studio only, never in the live game): **TEST: +$1M** gives cash and Research, **TEST: all passes** acts as if you own every game pass (including the Starter Pack and Goo Roomba).
-
 All prices above are placeholders to review before launch.
