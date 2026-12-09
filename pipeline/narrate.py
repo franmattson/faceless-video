@@ -36,7 +36,7 @@ for i, (text, _, kn) in enumerate(S.STORY):
 audio.append(np.zeros(int(SR * 0.8), np.float32)); t += 0.8; segs[-1]["end"] = t
 voice = np.concatenate(audio); voice /= np.abs(voice).max(); DUR = len(voice) / SR
 from music import music
-mus = music(DUR, SR)
+mus = music(DUR + 1, SR)[:len(voice)]
 venv = np.convolve(np.abs(voice), np.ones(int(SR * 0.25)) / (SR * 0.25), "same")
 duck = 0.1  # steady bed: no pumping between words
 mix = voice * 0.9 + mus * duck; mix /= np.abs(mix).max() / 0.95
