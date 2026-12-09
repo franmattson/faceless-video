@@ -74,11 +74,11 @@ Catching a Golden Gobbet or Void Wisp is announced to the whole server.
 |---|---|---|
 | Starter Pack | One time: Bat + Knife, $2,500, 3 Research, 2 Frenzy shifts (offered on the main menu) | R$99 |
 | 2x Cash | Every monster sells for double | R$199 |
-| Hopper Drone | Every 5s your tank is flown to the hopper | R$299 |
+| Hopper Drone | Every 5s your tank is flown to the hopper | R$199 |
 | Mega Tank | Carry twice as many monsters | R$99 |
 | Lucky Charm | +100% luck | R$249 |
 | Double Overtime | +60s on every shift | R$149 |
-| Bottomless Mags | +50% ammo on every weapon | R$249 |
+| Bottomless Mags | +50% ammo on every weapon | R$199 |
 | Goo Roomba | A robot that scoops up knocked-out monsters (3 at a time) and drives them to the hopper | R$399 |
 
 **Developer products** (buy again and again):

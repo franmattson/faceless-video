@@ -217,12 +217,12 @@ end
 Config.GamePasses = {
 	StarterPack = { id = 0, name = "Starter Pack", desc = "Bat + Knife, $2,500, 3 Research and 2 Frenzy shifts. One time only!", price = 99 },
 	DoubleCash = { id = 0, name = "2x Cash", desc = "Every monster sells for double, forever", price = 199 },
-	AutoVacuum = { id = 0, name = "Hopper Drone", desc = "Every 5s a drone flies your tank to the hopper", price = 299 },
+	AutoVacuum = { id = 0, name = "Hopper Drone", desc = "Every 5s a drone flies your tank to the hopper", price = 199 },
 	MegaTank = { id = 0, name = "Mega Tank", desc = "Carry twice as many monsters", price = 99 },
 	LuckyCharm = { id = 0, name = "Lucky Charm", desc = "+100% luck on every spawn", price = 249 },
 	LongShifts = { id = 0, name = "Double Overtime", desc = "+60s on every shift", price = 149 },
 	GooRoomba = { id = 0, name = "Goo Roomba", desc = "A robot buddy that scoops up knocked-out monsters and drives them to the hopper", price = 399 },
-	BottomlessMags = { id = 0, name = "Bottomless Mags", desc = "+50% ammo on every weapon, forever", price = 249 },
+	BottomlessMags = { id = 0, name = "Bottomless Mags", desc = "+50% ammo on every weapon, forever", price = 199 },
 }
 
 -- What the Starter Pack pass gives, once, the first time we see you own it.
