@@ -215,7 +215,7 @@ end
 -- Create these on the Creator Dashboard, then paste the numeric ids here.
 -- An id of 0 means "not set up yet": the shop shows it as Coming soon.
 Config.GamePasses = {
-	StarterPack = { id = 0, name = "Starter Pack", desc = "Bat + Knife, $2,500, 3 Research and 2 Frenzy shifts. One time only!", price = 99 },
+	StarterPack = { id = 0, name = "Starter Pack", desc = "Bat, Knife AND Pistol, $10,000, 10 Research, 3 Frenzy shifts and the exclusive Goo Glow weapon skin. One time only!", price = 149 },
 	DoubleCash = { id = 0, name = "2x Cash", desc = "Every monster sells for double, forever", price = 199 },
 	AutoVacuum = { id = 0, name = "Hopper Drone", desc = "Every 5s a drone flies your tank to the hopper", price = 199 },
 	MegaTank = { id = 0, name = "Mega Tank", desc = "Carry twice as many monsters", price = 99 },
@@ -227,10 +227,11 @@ Config.GamePasses = {
 
 -- What the Starter Pack pass gives, once, the first time we see you own it.
 Config.STARTER_PACK = {
-	weapons = { "Bat", "Knife" },
-	cash = 2500,
-	research = 3,
-	frenzyShifts = 2,
+	weapons = { "Bat", "Knife", "Pistol" },
+	cash = 10000,
+	research = 10,
+	frenzyShifts = 3,
+	skin = "Goo Glow", -- exclusive glowing goo look on every weapon
 }
 
 -- Developer products (can be bought again and again).
@@ -243,6 +244,36 @@ Config.Products = {
 }
 Config.FRENZY_RATE_MULT = 3
 Config.FRENZY_LUCK_BONUS = 0.5
+
+-- ===== Random shift events (free, no Robux) =====
+-- Boss: a giant version of the floor's signature monster drops in mid-shift.
+Config.Boss = {
+	CHANCE = 0.125, -- per shift (about 1 in 8)
+	MIN_SHIFTS = 5, -- no bosses in a player's first few shifts
+	-- never two shifts in a row
+	WINDOW = { 0.3, 0.6 }, -- when it can appear, as a fraction of the shift
+	SCALE = 3, -- size vs. the normal monster
+	HP_MULT = 3, -- vs. the normal monster's floor-scaled health
+	MIN_HP = 900,
+	ESCAPE_SECONDS = 75, -- runs back into the vent if not beaten in time
+	SPEED = 0.55, -- vs. the normal monster's speed
+	STOMP_RANGE = 5, -- extra studs past its body
+	STOMP_COOLDOWN = 3,
+	STUN_SECONDS = 1.5,
+	STUN_SPEED = 5,
+	CASH_MULT = 40, -- reward = signature value x this x your cash multiplier
+	MINIONS = 5, -- knocked-out minis it bursts into
+	RESEARCH = 2, -- + floor number
+}
+-- Goo Frenzy: a free surprise burst of triple spawns.
+Config.RandomFrenzy = { CHANCE = 0.35, SECONDS = 20, WINDOW = { 0.2, 0.75 } }
+-- Shift modifiers, announced as the doors open.
+Config.MODIFIER_CHANCE = 0.3
+Config.Modifiers = {
+	{ id = "DoubleRares", name = "DOUBLE RARES", desc = "+100% luck this shift" },
+	{ id = "Stampede", name = "STAMPEDE", desc = "Monsters spawn faster and run faster" },
+	{ id = "GoldRush", name = "GOLD RUSH", desc = "Everything sells for 1.5x this shift" },
+}
 
 -- ===== Helpers =====
 function Config.equipmentCost(id: string, level: number): number?

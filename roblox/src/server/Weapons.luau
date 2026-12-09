@@ -121,6 +121,31 @@ end
 
 export type Target = { position: Vector3, radius: number }
 
+-- Starter Pack exclusive "Goo Glow" skin: glowing goo green with a slow drip.
+function Weapons.applyGooSkin(tool: Tool)
+	local goo = Color3.fromRGB(110, 255, 90)
+	for _, part in tool:GetChildren() do
+		if part:IsA("BasePart") then
+			part.Color = part.Color:Lerp(goo, 0.75)
+			part.Material = Enum.Material.Neon
+			part.Transparency = 0.1
+		end
+	end
+	local handle = tool:FindFirstChild("Handle")
+	if handle then
+		local drip = Instance.new("ParticleEmitter")
+		drip.Color = ColorSequence.new(goo)
+		drip.LightEmission = 0.8
+		drip.Size = NumberSequence.new(0.18, 0)
+		drip.Lifetime = NumberRange.new(0.5, 0.9)
+		drip.Rate = 6
+		drip.Speed = NumberRange.new(0.5, 1)
+		drip.Acceleration = Vector3.new(0, -12, 0)
+		drip.Parent = handle
+	end
+	tool:SetAttribute("Skin", "GooGlow")
+end
+
 -- Works out which targets an attack hits.
 -- Returns a list of { index, damage } and the impact point for effects.
 function Weapons.resolve(

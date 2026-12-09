@@ -72,7 +72,7 @@ Catching a Golden Gobbet or Void Wisp is announced to the whole server.
 
 | Pass | What it does | Suggested price |
 |---|---|---|
-| Starter Pack | One time: Bat + Knife, $2,500, 3 Research, 2 Frenzy shifts (offered on the main menu) | R$99 |
+| Starter Pack | One time: Bat, Knife and Pistol, $10,000, 10 Research, 3 Frenzy shifts, exclusive Goo Glow weapon skin (offered on the main menu) | R$149 |
 | 2x Cash | Every monster sells for double | R$199 |
 | Hopper Drone | Every 5s your tank is flown to the hopper | R$199 |
 | Mega Tank | Carry twice as many monsters | R$99 |
@@ -140,3 +140,11 @@ Then:
 4. Test purchases in Studio are free and do not charge Robux.
 
 All prices above are placeholders to review before launch.
+
+## Random shift events (free)
+
+All tunable in `Config.Boss`, `Config.RandomFrenzy` and `Config.Modifiers`.
+
+- **Boss**: about 1 in 8 shifts (never in a player's first 5 shifts, never two shifts in a row), a giant version of the floor's signature monster breaks out mid-shift. It chases you and stomps (a short slow-down), has a big health bar, and escapes after 75s. Beating it pays 40x the signature monster's value, 2 + floor Research, and it bursts into 5 knocked-out minis to vacuum up.
+- **Goo Frenzy**: about 1 in 3 shifts, 20 seconds of triple spawns and extra luck.
+- **Shift modifiers**: about 1 in 3 shifts gets one of Double Rares (+100% luck), Stampede (faster spawns and monsters) or Gold Rush (1.5x sell value).

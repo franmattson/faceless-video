@@ -110,7 +110,7 @@ local starter = make("Frame", {
 	Parent = menu,
 }, { corner(12), make("UIStroke", { Color = GOLD, Thickness = 2 }) })
 label({ Size = UDim2.new(0.6, -6, 0.5, 0), Position = UDim2.new(0, 10, 0, 4), Text = "STARTER PACK", TextColor3 = GOLD, TextXAlignment = Enum.TextXAlignment.Left, Parent = starter })
-label({ Size = UDim2.new(0.6, -6, 0.38, 0), Position = UDim2.new(0, 10, 0.55, 0), Text = "Bat, Knife, $2.5K, Research", TextColor3 = WHITE, TextXAlignment = Enum.TextXAlignment.Left, Parent = starter })
+label({ Size = UDim2.new(0.6, -6, 0.38, 0), Position = UDim2.new(0, 10, 0.55, 0), Text = "3 weapons, $10K, Goo skin", TextColor3 = WHITE, TextXAlignment = Enum.TextXAlignment.Left, Parent = starter })
 local starterPass = Config.GamePasses.StarterPack
 local starterButton = button({
 	Size = UDim2.new(0.38, -6, 0.7, 0),
@@ -439,8 +439,8 @@ local coverLabel = label({ Size = UDim2.new(1, 0, 0, 50), Position = UDim2.new(0
 -- SHIFT SUMMARY + TOASTS
 -- ===================================================================
 local summary = make("Frame", {
-	Size = UDim2.new(0, 420, 0, 300),
-	Position = UDim2.new(0.5, -210, 0.5, -150),
+	Size = UDim2.new(0, 420, 0, 340),
+	Position = UDim2.new(0.5, -210, 0.5, -170),
 	BackgroundColor3 = PANEL,
 	Visible = false,
 	ZIndex = 10,
@@ -448,7 +448,7 @@ local summary = make("Frame", {
 }, { corner(16) })
 label({ Size = UDim2.new(1, 0, 0, 44), Position = UDim2.new(0, 0, 0, 12), Text = "SHIFT COMPLETE", TextColor3 = GREEN, ZIndex = 11, Parent = summary })
 local summaryText = label({
-	Size = UDim2.new(1, -40, 0, 170),
+	Size = UDim2.new(1, -40, 0, 210),
 	Position = UDim2.new(0, 20, 0, 62),
 	TextScaled = false,
 	TextSize = 22,
@@ -470,6 +470,9 @@ Remotes.ShiftSummary.OnClientEvent:Connect(function(s)
 		"Best catch: " .. s.best,
 		"Research earned: " .. s.research,
 	}
+	if s.boss then
+		table.insert(lines, "Boss: " .. s.boss)
+	end
 	if s.lost > 0 then
 		table.insert(lines, ("Lost in your tank: %d (unload before closing!)"):format(s.lost))
 	end
@@ -933,7 +936,7 @@ local function render()
 	tankLabel.TextColor3 = if state.carried >= state.capacity then Color3.fromRGB(255, 90, 90) else GREEN
 	hopperLabel.Text = ("Hopper %d"):format(state.queue)
 	earnedLabel.Text = "+$" .. Config.formatNumber(state.shiftEarned)
-	phaseLabel.Text = if state.phase == "closing" then "FACTORY CLOSING - UNLOAD NOW!" else ""
+	phaseLabel.Text = if state.phase == "closing" then "FACTORY CLOSING - UNLOAD NOW!" elseif state.event and state.event ~= "" then state.event else ""
 end
 
 renderFloor = function()

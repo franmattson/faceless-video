@@ -58,6 +58,10 @@ type Monster = {
 	koUntil: number, -- os.clock time it wakes up
 	bar: Frame,
 	tag: TextLabel,
+	size: number,
+	boss: boolean?,
+	escapeAt: number?, -- os.clock time a boss gives up and leaves
+	nextStomp: number?,
 }
 
 type Phase = "lobby" | "descending" | "shift" | "closing" | "ascending"
@@ -81,6 +85,10 @@ type Session = {
 	ammo: { [string]: number }, -- ammo left this shift per weapon
 	endEarly: boolean,
 	roomba: { part: BasePart, label: TextLabel, carrying: { number } }?,
+	modifier: string?, -- random shift modifier id (Config.Modifiers)
+	frenzyUntil: number, -- os.clock time a free Goo Frenzy ends
+	bossResult: string?, -- for the shift summary
+	lastBossShift: number, -- d.shifts when the last boss showed up
 	dirty: boolean,
 	leaderCash: NumberValue,
 }
@@ -132,6 +140,13 @@ local function luck(player: Player): number
 	if frenzy(player) then
 		l += Config.FRENZY_LUCK_BONUS
 	end
+	local s = sessions[player]
+	if s and os.clock() < s.frenzyUntil then
+		l += Config.FRENZY_LUCK_BONUS
+	end
+	if s and s.modifier == "DoubleRares" then
+		l += 1
+	end
 	return l
 end
 
@@ -139,6 +154,13 @@ local function spawnInterval(player: Player): number
 	local t = Config.BASE_SPAWN_INTERVAL / (1 + skill(player, "spawnRate"))
 	if frenzy(player) then
 		t /= Config.FRENZY_RATE_MULT
+	end
+	local s = sessions[player]
+	if s and os.clock() < s.frenzyUntil then
+		t /= Config.FRENZY_RATE_MULT
+	end
+	if s and s.modifier == "Stampede" then
+		t /= 1.5
 	end
 	return t
 end
@@ -210,6 +232,20 @@ local function markDirty(player: Player)
 end
 PlayerData.onChanged(markDirty)
 
+-- What's going on this shift, for the HUD.
+local function shiftEventText(s: Session): string
+	local parts = {}
+	for _, mod in Config.Modifiers do
+		if mod.id == s.modifier then
+			table.insert(parts, mod.name)
+		end
+	end
+	if os.clock() < s.frenzyUntil then
+		table.insert(parts, "GOO FRENZY")
+	end
+	return table.concat(parts, "  +  ")
+end
+
 local function sendState(player: Player)
 	local s = sessions[player]
 	local d = data(player)
@@ -242,6 +278,7 @@ local function sendState(player: Player)
 		cashMult = cashMultiplier(player),
 		shiftSeconds = shiftSeconds(player),
 		passes = Monetization.ownedPasses(player),
+		event = shiftEventText(s),
 	})
 end
 
@@ -287,18 +324,35 @@ local function setWalkSpeed(player: Player, speed: number)
 end
 
 -- ===== Monsters =====
-local function makeMonsterPart(species: number, position: Vector3): (BasePart, Frame, TextLabel)
+local function makeMonsterPart(species: number, position: Vector3, boss: boolean?): (BasePart, Frame, TextLabel)
 	local info = Config.Gloops[species]
 	local tier = Config.Tiers[info.tier]
-	local body = MonsterModels.build(info, CFrame.new(position + Vector3.new(0, info.size * 0.55, 0)))
-	body.Name = info.id
-	if info.tier >= 3 then
+	local spec = info
+	if boss then
+		spec = table.clone(info)
+		spec.size = info.size * Config.Boss.SCALE
+	end
+	local body = MonsterModels.build(spec, CFrame.new(position + Vector3.new(0, spec.size * 0.55, 0)))
+	body.Name = if boss then "Boss" .. info.id else info.id
+	if boss then
+		local highlight = Instance.new("Highlight")
+		highlight.FillColor = Color3.fromRGB(255, 60, 40)
+		highlight.OutlineColor = Color3.fromRGB(255, 60, 40)
+		highlight.FillTransparency = 0.8
+		highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+		highlight.Parent = body
+		local light = Instance.new("PointLight")
+		light.Color = Color3.fromRGB(255, 80, 50)
+		light.Range = 24
+		light.Brightness = 2
+		light.Parent = body
+	elseif info.tier >= 3 then
 		local light = Instance.new("PointLight")
 		light.Color = info.color
 		light.Range = 6 + info.tier * 2
 		light.Parent = body
 	end
-	if tier.alert then
+	if tier.alert and not boss then
 		-- Rares glow through walls and sparkle so you can spot and chase them.
 		local highlight = Instance.new("Highlight")
 		highlight.FillColor = tier.color
@@ -320,10 +374,10 @@ local function makeMonsterPart(species: number, position: Vector3): (BasePart, F
 	-- Name, rarity and health bar.
 	local gui = Instance.new("BillboardGui")
 	gui.Name = "Tag"
-	gui.Size = UDim2.fromOffset(150, 46)
-	gui.StudsOffset = Vector3.new(0, info.size * 0.9 + 0.6, 0)
-	gui.MaxDistance = if tier.alert then 400 else 60
-	gui.AlwaysOnTop = tier.alert == true
+	gui.Size = if boss then UDim2.fromOffset(260, 60) else UDim2.fromOffset(150, 46)
+	gui.StudsOffset = Vector3.new(0, spec.size * 0.9 + 0.6, 0)
+	gui.MaxDistance = if tier.alert or boss then 400 else 60
+	gui.AlwaysOnTop = tier.alert == true or boss == true
 	local label = Instance.new("TextLabel")
 	label.Size = UDim2.new(1, 0, 0, 22)
 	label.BackgroundTransparency = 1
@@ -331,11 +385,14 @@ local function makeMonsterPart(species: number, position: Vector3): (BasePart, F
 	label.TextScaled = true
 	label.TextColor3 = tier.color
 	label.TextStrokeTransparency = 0.3
-	label.Text = if info.tier >= 3 then tier.name .. " " .. info.name else info.name
+	label.Text = if boss then "BOSS: GIANT " .. string.upper(info.name) elseif info.tier >= 3 then tier.name .. " " .. info.name else info.name
+	if boss then
+		label.TextColor3 = Color3.fromRGB(255, 80, 60)
+	end
 	label.Parent = gui
 	local barBack = Instance.new("Frame")
-	barBack.Size = UDim2.new(0.8, 0, 0, 10)
-	barBack.Position = UDim2.new(0.1, 0, 0, 28)
+	barBack.Size = UDim2.new(0.8, 0, 0, if boss then 18 else 10)
+	barBack.Position = UDim2.new(0.1, 0, 0, if boss then 32 else 28)
 	barBack.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
 	barBack.BorderSizePixel = 0
 	barBack.Parent = gui
@@ -370,6 +427,7 @@ local function spawnMonster(player: Player, s: Session)
 		koUntil = 0,
 		bar = bar,
 		tag = tag,
+		size = info.size,
 	})
 	local tier = Config.Tiers[info.tier]
 	if tier.alert then
@@ -444,6 +502,18 @@ local function wakeUp(m: Monster)
 	updateBar(m)
 end
 
+-- A boss stomp: slows the player down for a moment.
+local function stunPlayer(player: Player, s: Session)
+	local id = s.shiftId
+	setWalkSpeed(player, Config.Boss.STUN_SPEED)
+	notify(player, "STOMP! You're stunned!", "warn")
+	task.delay(Config.Boss.STUN_SECONDS, function()
+		if sessions[player] == s and s.shiftId == id and (s.phase == "shift" or s.phase == "closing") then
+			setWalkSpeed(player, equip(player, "Boots"))
+		end
+	end)
+end
+
 local function moveMonsters(player: Player, s: Session, dt: number)
 	local factory = s.factory
 	if not factory then
@@ -464,8 +534,24 @@ local function moveMonsters(player: Player, s: Session, dt: number)
 		local pos = m.part.Position
 		local flat = Vector3.new(pos.X, 0, pos.Z)
 		local speed = Config.MONSTER_SPEED * info.speed
-		-- Run from the player when they get close.
-		if playerPos then
+		if s.modifier == "Stampede" then
+			speed *= 1.5
+		end
+		if m.boss then
+			-- Bosses stomp after the player instead of running away.
+			speed = Config.MONSTER_SPEED * info.speed * Config.Boss.SPEED
+			if playerPos then
+				local toPlayer = Vector3.new(playerPos.X, 0, playerPos.Z) - flat
+				m.target = World.clampToFloor(factory, Vector3.new(playerPos.X, 0, playerPos.Z))
+				if toPlayer.Magnitude < m.size * 0.5 + Config.Boss.STOMP_RANGE and os.clock() >= (m.nextStomp or 0) then
+					m.nextStomp = os.clock() + Config.Boss.STOMP_COOLDOWN
+					stunPlayer(player, s)
+				end
+				if toPlayer.Magnitude < m.size * 0.5 + 1 then
+					continue -- close enough, just keep stomping
+				end
+			end
+		elseif playerPos then
 			local away = flat - Vector3.new(playerPos.X, 0, playerPos.Z)
 			if away.Magnitude < 14 and away.Magnitude > 0.01 then
 				m.target = World.clampToFloor(factory, flat + away.Unit * 20)
@@ -474,12 +560,14 @@ local function moveMonsters(player: Player, s: Session, dt: number)
 		end
 		local toTarget = m.target - flat
 		if toTarget.Magnitude < 1.5 then
-			m.target = World.randomFloorPoint(factory)
+			if not m.boss then
+				m.target = World.randomFloorPoint(factory)
+			end
 		else
 			local step = toTarget.Unit * math.min(speed * dt, toTarget.Magnitude)
 			local nextFlat = flat + step
-			local hop = math.abs(math.sin(os.clock() * 8 + m.species)) * 0.6
-			local newPos = Vector3.new(nextFlat.X, factory.origin.Y + info.size * 0.55 + hop, nextFlat.Z)
+			local hop = math.abs(math.sin(os.clock() * (if m.boss then 3 else 8) + m.species)) * (if m.boss then 1.5 else 0.6)
+			local newPos = Vector3.new(nextFlat.X, factory.origin.Y + m.size * 0.55 + hop, nextFlat.Z)
 			placeMonster(m, CFrame.lookAt(newPos, newPos + step))
 		end
 	end
@@ -711,6 +799,110 @@ local function updateRoomba(player: Player, s: Session, dt: number)
 	end
 end
 
+-- ===== Random boss =====
+-- The floor's signature monster, or a Murkling if a floor has none.
+local function signatureSpecies(floor: number): number
+	for i, info in Config.Gloops do
+		if info.floor == floor then
+			return i
+		end
+	end
+	return 3
+end
+
+local function spawnBoss(player: Player, s: Session)
+	local factory = s.factory
+	if not factory then
+		return
+	end
+	local species = signatureSpecies(s.floor)
+	local info = Config.Gloops[species]
+	local hp = math.max(Config.Boss.MIN_HP, math.floor(info.hp * floorTheme(player).hp * Config.Boss.HP_MULT))
+	local vent = factory.vents[math.random(1, #factory.vents)]
+	local body, bar, tag = makeMonsterPart(species, vent.Position, true)
+	body.Parent = factory.monsterFolder
+	table.insert(s.monsters, {
+		part = body,
+		species = species,
+		target = World.randomFloorPoint(factory),
+		hp = hp,
+		maxHp = hp,
+		ko = false,
+		koUntil = 0,
+		bar = bar,
+		tag = tag,
+		size = info.size * Config.Boss.SCALE,
+		boss = true,
+		escapeAt = os.clock() + Config.Boss.ESCAPE_SECONDS,
+		nextStomp = os.clock() + 4,
+	})
+	s.bossResult = "Escaped"
+	notify(player, ("BOSS INCOMING! A GIANT %s broke out! Beat it in %ds!"):format(string.upper(info.name), Config.Boss.ESCAPE_SECONDS), "storm")
+	markDirty(player)
+end
+
+local function removeMonster(s: Session, m: Monster)
+	local i = table.find(s.monsters, m)
+	if i then
+		table.remove(s.monsters, i)
+	end
+	m.part:Destroy()
+end
+
+local function defeatBoss(player: Player, s: Session, m: Monster)
+	local factory = s.factory
+	local info = Config.Gloops[m.species]
+	local pos = m.part.Position
+	removeMonster(s, m)
+	local cash = math.floor(info.value * Config.Boss.CASH_MULT * cashMultiplier(player) * (if s.modifier == "GoldRush" then 1.5 else 1))
+	local research = Config.Boss.RESEARCH + s.floor
+	s.shiftEarned += cash
+	PlayerData.addCash(player, cash)
+	local d = data(player)
+	if d then
+		d.research += research
+		PlayerData.changed(player)
+	end
+	s.bossResult = ("Beat the Giant %s (+$%s, +%d Research)"):format(info.name, Config.formatNumber(cash), research)
+	notify(player, ("BOSS DOWN! +$%s and +%d Research. Grab the minis it dropped!"):format(Config.formatNumber(cash), research), "rare")
+	notify(nil, ("%s beat a Giant %s!"):format(player.DisplayName, info.name), "rare")
+	-- It bursts into knocked-out minis to vacuum up.
+	if factory then
+		for _ = 1, Config.Boss.MINIONS do
+			local offset = Vector3.new(math.random(-8, 8), 0, math.random(-8, 8))
+			local spot = World.clampToFloor(factory, Vector3.new(pos.X, 0, pos.Z) + offset)
+			local body, bar, tag = makeMonsterPart(m.species, Vector3.new(spot.X, factory.origin.Y, spot.Z))
+			body.Parent = factory.monsterFolder
+			local hp = math.floor(info.hp * floorTheme(player).hp)
+			local mini: Monster = {
+				part = body,
+				species = m.species,
+				target = spot,
+				hp = 0,
+				maxHp = hp,
+				ko = false,
+				koUntil = 0,
+				bar = bar,
+				tag = tag,
+				size = info.size,
+			}
+			table.insert(s.monsters, mini)
+			knockOut(mini)
+		end
+	end
+	markDirty(player)
+end
+
+local function updateBoss(player: Player, s: Session)
+	for _, m in s.monsters do
+		if m.boss and os.clock() >= (m.escapeAt or math.huge) then
+			removeMonster(s, m)
+			notify(player, "The boss escaped back into the vents!", "warn")
+			return
+		end
+	end
+end
+
 -- ===== Combat =====
 local function damageMonster(player: Player, s: Session, m: Monster, amount: number)
 	if m.ko then
@@ -726,16 +918,19 @@ local function damageMonster(player: Player, s: Session, m: Monster, amount: num
 		end
 	end)
 	local knocked = m.hp <= 0
-	if knocked then
+	local hitPos = m.part.Position + Vector3.new(0, m.size / 2, 0)
+	if knocked and m.boss then
+		defeatBoss(player, s, m)
+	elseif knocked then
 		knockOut(m)
 	else
 		updateBar(m)
 	end
 	HitEvent:FireClient(player, {
-		position = m.part.Position + Vector3.new(0, info.size / 2, 0),
+		position = hitPos,
 		damage = amount,
 		ko = knocked,
-		tier = info.tier,
+		tier = if m.boss then 6 else info.tier,
 	})
 end
 
@@ -822,6 +1017,9 @@ local function giveLoadout(player: Player, s: Session)
 	for _, def in Config.Weapons do
 		if d.weapons[def.id] and hasAmmo(s, def.id) then
 			local tool = Weapons.buildTool(def.id)
+			if d.starterClaimed then
+				Weapons.applyGooSkin(tool)
+			end
 			if def.ammo then
 				tool:SetAttribute("Ammo", s.ammo[def.id])
 				tool:SetAttribute("MaxAmmo", maxAmmo(player, def))
@@ -868,6 +1066,9 @@ end
 
 local function sell(player: Player, s: Session, species: number)
 	local value = Config.Gloops[species].value * cashMultiplier(player)
+	if s.modifier == "GoldRush" then
+		value *= 1.5
+	end
 	s.shiftEarned += value
 	PlayerData.addCash(player, value)
 end
@@ -949,7 +1150,11 @@ local function endShift(player: Player, s: Session)
 		lost = s.shiftLost,
 		best = if s.shiftBest > 0 then Config.Gloops[s.shiftBest].name else "None",
 		research = research,
+		boss = s.bossResult,
 	})
+	s.modifier = nil
+	s.frenzyUntil = 0
+	markDirty(player)
 	Leaderboard.onShiftEnd(player)
 
 	-- Ride up, in step with the client cinematic.
@@ -988,6 +1193,9 @@ local function runShift(player: Player, s: Session)
 	s.shiftId += 1
 	local id = s.shiftId
 	s.shiftEarned, s.shiftCaught, s.shiftLost, s.shiftBest = 0, 0, 0, 0
+	s.modifier = nil
+	s.frenzyUntil = 0
+	s.bossResult = nil
 	table.clear(s.carried)
 	table.clear(s.queue)
 	clearMonsters(s)
@@ -1021,6 +1229,32 @@ local function runShift(player: Player, s: Session)
 	spawnRoomba(player, s)
 	notify(player, "Shift started! Knock monsters out, vacuum them up, unload before closing.", "info")
 
+	-- Random events. Bosses are rare: never in your first few shifts, never twice in a row.
+	local d = data(player)
+	local length = shiftEnds - now()
+	local shiftsDone = if d then d.shifts else 0
+	local bossAt: number? = nil
+	if shiftsDone >= Config.Boss.MIN_SHIFTS and s.lastBossShift ~= shiftsDone - 1 and math.random() < Config.Boss.CHANCE then
+		local w = Config.Boss.WINDOW
+		bossAt = os.clock() + length * (w[1] + math.random() * (w[2] - w[1]))
+		s.lastBossShift = shiftsDone
+	end
+	local frenzyAt: number? = nil
+	if math.random() < Config.RandomFrenzy.CHANCE then
+		local w = Config.RandomFrenzy.WINDOW
+		frenzyAt = os.clock() + length * (w[1] + math.random() * (w[2] - w[1]))
+	end
+	if math.random() < Config.MODIFIER_CHANCE then
+		local mod = Config.Modifiers[math.random(1, #Config.Modifiers)]
+		s.modifier = mod.id
+		task.delay(1.5, function()
+			if sessions[player] == s and s.shiftId == id then
+				notify(player, ("SHIFT EVENT: %s! %s"):format(mod.name, mod.desc), "rare")
+			end
+		end)
+	end
+	markDirty(player)
+
 	local nextSpawn = 0
 	local nextProcess = 0
 	local nextDrone = os.clock() + 5
@@ -1042,6 +1276,21 @@ local function runShift(player: Player, s: Session)
 			World.setVents(factory, false)
 			notify(player, "FACTORY CLOSING! Get to the hopper!", "storm")
 		end
+		if bossAt and s.phase == "shift" and clock >= bossAt then
+			bossAt = nil
+			spawnBoss(player, s)
+		end
+		if frenzyAt and s.phase == "shift" and clock >= frenzyAt then
+			frenzyAt = nil
+			s.frenzyUntil = clock + Config.RandomFrenzy.SECONDS
+			nextSpawn = 0
+			notify(player, ("GOO FRENZY! Triple spawns for %d seconds!"):format(Config.RandomFrenzy.SECONDS), "storm")
+			markDirty(player)
+			task.delay(Config.RandomFrenzy.SECONDS, function()
+				markDirty(player)
+			end)
+		end
+		updateBoss(player, s)
 		if s.phase == "shift" and clock >= nextSpawn then
 			nextSpawn = clock + spawnInterval(player)
 			spawnMonster(player, s)
@@ -1131,6 +1380,8 @@ local function onPlayerAdded(player: Player)
 		lastAttack = 0,
 		ammo = {},
 		endEarly = false,
+		frenzyUntil = 0,
+		lastBossShift = -10,
 		dirty = true,
 		leaderCash = cash,
 	}
@@ -1332,7 +1583,7 @@ AttackEvent.OnServerEvent:Connect(function(player, aim)
 	local alive = {}
 	for _, m in s.monsters do
 		if not m.ko then
-			table.insert(targets, { position = m.part.Position, radius = Config.Gloops[m.species].size / 2 })
+			table.insert(targets, { position = m.part.Position, radius = m.size / 2 })
 			table.insert(alive, m)
 		end
 	end
