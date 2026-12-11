@@ -20,5 +20,5 @@ STORY = [
     ("Comment part five if you want to know who says my name.", ["aerial_golden"], 0),
 ]
 HIGHLIGHT = {"mirror", "reflection", "backwards.", "silent", "name", "sign", "forever.", "zero.", "five"}
-CROWD_FROM = 5
-CROWD_TO = 8
+CROWD_FROM = 3
+CROWD_TO = 5
